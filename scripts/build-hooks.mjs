@@ -3,8 +3,9 @@
 // `yarn build:hooks` (also chained from `yarn build`).
 //
 // Why a build step rather than esbuild-at-server-start: the
-// bundles are committed to git, so the runtime has zero esbuild
-// cost and the JS that ships is the JS that was reviewed in CI.
+// runtime has zero esbuild cost. The bundle is git-ignored, not
+// committed: it inlines core, whose hashed chunk names shift on
+// every core rebuild (#3693).
 // Pre-#951 the hook lived as a JS-as-string template literal in
 // `hookScript.ts`; refactoring to TS source + bundle lets the
 // hook share `wikiSlugFromAbsPath` (and any future helpers) with
@@ -25,8 +26,8 @@ const repoRoot = path.resolve(__dirname, "..");
 // root for stable error messages.
 const ENTRIES = [
   {
-    src: "server/workspace/hooks/dispatcher.ts",
-    out: "server/build/dispatcher.mjs",
+    src: "packages/mulmoclaude/server/workspace/hooks/dispatcher.ts",
+    out: "packages/mulmoclaude/server/build/dispatcher.mjs",
   },
 ];
 

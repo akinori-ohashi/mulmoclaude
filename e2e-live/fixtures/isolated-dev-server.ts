@@ -37,14 +37,14 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { ONE_MINUTE_MS, ONE_SECOND_MS } from "../../server/utils/time.ts";
-import { isErrorWithCode } from "../../server/utils/types.ts";
-import { API_ROUTES } from "../../src/config/apiRoutes.ts";
+import { ONE_MINUTE_MS, ONE_SECOND_MS } from "../../packages/mulmoclaude/server/utils/time.ts";
+import { isErrorWithCode } from "../../packages/mulmoclaude/server/utils/types.ts";
+import { API_ROUTES } from "../../packages/mulmoclaude/src/config/apiRoutes.ts";
 
 const FIXTURES_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(FIXTURES_DIR, "..", "..");
 const TSX_BIN = path.join(REPO_ROOT, "node_modules", ".bin", "tsx");
-const SERVER_ENTRY = path.join(REPO_ROOT, "server", "index.ts");
+const SERVER_ENTRY = path.join(REPO_ROOT, "packages", "mulmoclaude", "server", "index.ts");
 const CLIENT_DIST_DIR = path.join(REPO_ROOT, "dist", "client");
 const CLIENT_DIST_INDEX = path.join(CLIENT_DIST_DIR, "index.html");
 const HOST_CREDENTIALS_PATH = path.join(homedir(), ".claude", ".credentials.json");
@@ -116,6 +116,15 @@ export function ensureClientBuilt(): void {
     // Vite's build runs `tsc` first and reads the same `node_modules`
     // the rest of the worktree uses, so no extra env is needed.
   });
+}
+
+/**
+ * Rebuild `server/build/dispatcher.mjs` before every spawn. It is git-ignored
+ * (#3693), and a server started without it — or with one built from older
+ * source — provisions no hook or the wrong one, logging only a warning.
+ */
+export function ensureHooksBuilt(): void {
+  execFileSync(process.execPath, [path.join(REPO_ROOT, "scripts", "build-hooks.mjs")], { cwd: REPO_ROOT, stdio: "inherit" });
 }
 
 async function probeFreePort(): Promise<number> {
@@ -365,6 +374,7 @@ async function makeTestDirs(testId: string): Promise<{ homeDir: string; workspac
 
 export async function spawnIsolatedDevServer(options: SpawnOptions): Promise<IsolatedServerHandle> {
   ensureClientBuilt();
+  ensureHooksBuilt();
   const port = await probeFreePort();
   const hostBaselines = await snapshotHostBaselines();
   const { homeDir, workspaceDir } = await makeTestDirs(options.testId);

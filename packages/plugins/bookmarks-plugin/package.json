@@ -1,7 +1,10 @@
 {
   "name": "@mulmoclaude/bookmarks-plugin",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Sample runtime plugin for MulmoClaude — saves URLs with multi-tab live sync, demonstrates the gui-chat-protocol v0.3 runtime API (#1110).",
+  "mulmoclaude": {
+    "loader": true
+  },
   "type": "module",
   "main": "./dist/index.js",
   "exports": {
@@ -28,17 +31,22 @@
     "lint": "eslint src"
   },
   "peerDependencies": {
-    "gui-chat-protocol": "^2.1.0",
+    "gui-chat-protocol": "^2.3.0",
     "vue": "^3.5.0",
     "zod": "^4.3.6"
   },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    }
+  },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^6.0.11",
-    "gui-chat-protocol": "^2.1.0",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "gui-chat-protocol": "^2.3.0",
     "typescript": "^6.0.3",
-    "vite": "^8.3.7",
+    "vite": "^8.4.1",
     "vite-plugin-dts": "^5.1.2",
-    "vue": "^3.5.45",
+    "vue": "^3.5.47",
     "vue-tsc": "^3.3.14",
     "zod": "^4.6.7"
   },

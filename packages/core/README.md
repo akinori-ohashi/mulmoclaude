@@ -16,7 +16,7 @@ rather than imported, which is what lets the same code run under either.
 | Collections | `./collection`, `./collection/server`, `./collection/paths`, `./collection/firestore`, `./collection/registry`, `./collection/registry/server`, `./collection-watchers` |
 | Knowledge | `./wiki`, `./wiki/server`, `./wiki/paths`, `./feeds`, `./feeds/server`, `./feeds/paths` |
 | Google | `./google` — OAuth (loopback + PKCE), token store, Calendar / Tasks / Drive REST |
-| Runtime | `./scheduler`, `./notifier`, `./skill-bridge`, `./file-change`, `./workspace-setup`, `./artifacts` |
+| Runtime | `./scheduler`, `./notifier`, `./skill-bridge`, `./file-change`, `./workspace-setup`, `./artifacts`, `./runtime-plugins` |
 | Remote | `./remote-host`, `./remote-host/server`, `./remote-view` |
 | Voice | `./whisper`, `./whisper/client` |
 | Plugin support | `./plugin-vue`, `./plugin-vue/i18n` |
@@ -30,7 +30,7 @@ rather than imported, which is what lets the same code run under either.
 `./collection/firestore` and `./remote-host/server`. Every
 other entry must LOAD with the package absent — a host that uses no Firestore
 installs nothing — under `import` and `require` alike.
-`test/workspace/collections/test_optionalFirebasePeer.ts` in the MulmoClaude
+`packages/mulmoclaude/test/workspace/collections/test_optionalFirebasePeer.ts` in the MulmoClaude
 repository holds that line: it loads every entry in the exports map, under both
 conditions, with `firebase` made unresolvable. It is a sweep, not a static
 guarantee — an import added to a module an entry reaches is caught by running

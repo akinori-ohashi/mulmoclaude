@@ -20,7 +20,7 @@
 
 そして、アシスタントはパソコンの前にいる時だけのものではありません。スマートフォンから — あるいは普段使っているメッセージングアプリから — ログインすれば、パソコンの中に住んでいる同じアシスタントにつながります。中継サーバーが運ぶのは転送中のメッセージだけ — あなたの記憶も、データも、アプリも、パソコンの外に出ることはありません。
 
-内部的には、MulmoClaude は AI ネイティブなアプリケーションプラットフォームです。各機能は単一のレジストリ内のプラグインとして構築され（現在は、実際のサーバーサイド簿記ロジックを備えた本格的な会計システム、個人 Wiki、SEC 申請書リーダーなど）、Claude はそれらを横断的に構成するユニバーサルコントローラーとして機能し、チャットがタスクに応じた適切な GUI を呼び出します — markdown、チャート、フォーム、Wiki、スプレッドシート、3D シーン。
+内部的には、MulmoClaude は AI ネイティブなアプリケーションプラットフォームです。各機能は単一のレジストリ内の **Mulmo App** として構築され（現在は、実際のサーバーサイド簿記ロジックを備えた本格的な会計システム、個人 Wiki、SEC 申請書リーダーなど）、Claude はそれらを横断的に構成するユニバーサルコントローラーとして機能し、チャットがタスクに応じた適切な GUI を呼び出します — markdown、チャート、フォーム、Wiki、スプレッドシート、3D シーン。Mulmo App は **MulmoKit**（[`gui-chat-protocol`](https://www.npmjs.com/package/gui-chat-protocol)、雛形の [`create-mulmoclaude-plugin`](packages/create-mulmoclaude-plugin/)、`@mulmoclaude/core`）で作り、MulmoClaude や MulmoTerminal など、このプロトコルを話すホストで動きます（以前はプラグインと呼んでいたため、コード上の名前は今も `plugin` です）。
 
 > **[How AI-Native Applications Should Be Built](MANIFEST.md)** — MulmoClaude の背後にあるアーキテクチャ、UX、プロトコルに関する論考。
 
@@ -51,7 +51,7 @@ npx mulmoclaude@latest
   - Windows: `winget install Gyan.FFmpeg`
 - **Docker Desktop** (任意・推奨) — サンドボックスモードを有効化します。下記 [Docker Desktop のインストール](#docker-desktop-のインストール) を参照してください
 
-> **UI 言語**: 英語、日本語、中国語、韓国語、スペイン語、ポルトガル語 (ブラジル)、フランス語、ドイツ語の 8 言語に対応しています。デフォルトではブラウザ / OS の言語設定から自動判定されます。明示的に指定する場合は `.env` に `VITE_LOCALE=ja` を設定してください (日本語辞書 `src/lang/ja.ts` が使用されます)。ロケールはビルド / 開発時に決定されるため、変更後は `yarn dev` を再起動してください。文字列の追加方法は [`docs/developer.md`](docs/developer.md#i18n-vue-i18n) を参照してください。
+> **UI 言語**: 英語、日本語、中国語、韓国語、スペイン語、ポルトガル語 (ブラジル)、フランス語、ドイツ語の 8 言語に対応しています。デフォルトではブラウザ / OS の言語設定から自動判定されます。明示的に指定する場合は `.env` に `VITE_LOCALE=ja` を設定してください (日本語辞書 `packages/mulmoclaude/src/lang/ja.ts` が使用されます)。ロケールはビルド / 開発時に決定されるため、変更後は `yarn dev` を再起動してください。文字列の追加方法は [`docs/developer.md`](docs/developer.md#i18n-vue-i18n) を参照してください。
 
 ### ソースから実行する (開発者向け)
 
@@ -355,7 +355,7 @@ Claude は組み込みのファイルツール (`read`、`write`、`glob`、`gre
 
 ## チャート (ECharts)
 
-`presentChart` プラグインはキャンバスに [Apache ECharts](https://echarts.apache.org/) ビジュアライゼーションをレンダリングします。折れ線、棒、ローソク足、サンキー、ヒートマップ、ネットワーク / グラフを依頼すると — Claude が ECharts のオプションオブジェクトを書き、プラグインがそれをマウントします。すべてのチャートにはワンクリックでエクスポートできる **[↓ PNG]** ボタンがあります。
+`presentChart` の Mulmo App はキャンバスに [Apache ECharts](https://echarts.apache.org/) ビジュアライゼーションをレンダリングします。折れ線、棒、ローソク足、サンキー、ヒートマップ、ネットワーク / グラフを依頼すると — Claude が ECharts のオプションオブジェクトを書き、Mulmo App がそれをマウントします。すべてのチャートにはワンクリックでエクスポートできる **[↓ PNG]** ボタンがあります。
 
 **General**、**Office**、**Guide & Planner**、**Tutor** ロールで利用可能です。次のように試してみてください:
 

@@ -8,6 +8,247 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions use [Se
 
 ## [Unreleased]
 
+Ships `@mulmoclaude/accounting-plugin@6.1.1`, `@mulmoclaude/chart-plugin@6.0.3`, `@mulmoclaude/collection-plugin@7.3.1`, `@mulmoclaude/common@1.6.1`, `@mulmoclaude/core@7.9.1`, `@mulmoclaude/form-plugin@2.3.0`, `@mulmoclaude/google-plugin@6.0.3`, `@mulmoclaude/html-plugin@7.1.1`, `@mulmoclaude/markdown-plugin@7.1.1`, `@mulmoclaude/markdown-utils@3.0.5`, `@mulmoclaude/mulmoscript-plugin@8.0.1`, `@mulmoclaude/spotify-plugin@2.0.5`, `@mulmoclaude/x-plugin@1.0.6`.
+
+### Changed
+
+#### MulmoScript moves to `@mulmocast/deck` 3 (#3792)
+
+`@mulmoclaude/mulmoscript-plugin@8.0.0` requires `@mulmocast/deck` ^3.0.0, `@mulmocast/beat-editor` ^2.0.0 and
+`@mulmocast/types` / `mulmocast` ^2.25.0 from the host — a major because a host still on deck 2 no longer satisfies
+its peers. MulmoClaude moves to the same versions. Slides take deck 3's look: card rows in `columns` and
+`comparison` are equal-height and centred, content text is a step larger, and the timeline axis runs through its
+dots.
+
+### Fixed
+
+#### MulmoScript's Edit tab is readable on a dark theme (#3794)
+
+`@mulmoclaude/mulmoscript-plugin@8.0.1` is built against `@mulmocast/beat-editor` 2.0.1. On a dark theme the
+deck editor's fields and Inspector labels took the host's light text onto their white background and could hardly
+be read; they now keep the editor's own dark text. The rule ships in the plugin's `style.css` and the class in
+beat-editor 2.0.1, so a host needs both. The peer range stays `^2.0.0`. MulmoClaude moves to both.
+
+## [2.19.0] - 2026-12-05
+
+**A fresh workspace opens with a welcome, a setup check and sample data to try; the top bar gets a help menu.**
+
+Ships `@mulmoclaude/accounting-plugin@6.1.1`, `@mulmoclaude/chart-plugin@6.0.3`, `@mulmoclaude/collection-plugin@7.3.1`, `@mulmoclaude/common@1.6.1`, `@mulmoclaude/core@7.9.1`, `@mulmoclaude/form-plugin@2.3.0`, `@mulmoclaude/google-plugin@6.0.3`, `@mulmoclaude/html-plugin@7.1.1`, `@mulmoclaude/markdown-plugin@7.1.1`, `@mulmoclaude/markdown-utils@3.0.5`, `@mulmoclaude/mulmoscript-plugin@7.1.1`, `@mulmoclaude/spotify-plugin@2.0.5`, `@mulmoclaude/x-plugin@1.0.6`.
+
+### Added
+
+#### A first-run welcome, once per workspace (#1037, #3785)
+
+A fresh workspace opens with a welcome: what MulmoClaude is, every role with a line on what it is for, and what is
+not set up yet. It offers **Get started**, **Read the help** and, when something is missing, **Open Settings**. It is
+shown once per workspace (`welcomeShown` in `config/settings.json`) and can be reopened from the **?** menu.
+
+#### Sample data and starter questions in the welcome (#1037, #3786)
+
+**Add sample data** writes a few ordinary files to edit or delete: a **Sample todos** collection, a wiki page and a
+document. It never overwrites an existing file and never writes outside the workspace; files already there are
+reported as skipped. A **Try asking** row offers up to three of the current role's starter questions; one click
+closes the welcome and asks it, starting a chat in that role when you are not on the chat page.
+
+#### A setup check in the top bar (#1037, #3784)
+
+A mark in the top bar shows whether anything is not set up: a green check, a warning or an error. Clicking it lists
+each check — whether the workspace folder appears writable, which MCP servers are left out for a missing setting or
+an unreadable `mcp.json`, whether a Gemini key is set — and offers **Open Settings**. Backed by `GET /api/preflight`.
+
+#### A **?** menu opens the workspace help (#1037, #3782)
+
+The top bar's **?** opens a small menu: **Welcome**, and **Help pages**, which opens `config/helps/index.md` in the
+Files page.
+
+#### Each role says what it is for (#1037, #3783)
+
+Pointing at a role in the role list, or at the selector button, shows one line on what the role is for, also read
+out to screen readers. Built-in roles have the line in all 8 locales; a custom role can carry its own
+`description`, which the role forms and the `manageRoles` tool can set.
+
+### Changed
+
+#### Plugins no longer bundle what the host provides (#3275, #3787, #3788)
+
+`@mulmoclaude/mulmoscript-plugin@7.1.1` leaves `@mulmocast/deck` to the host instead of bundling its own copy. The
+loader plugins that bundle `zod` (bookmarks, debug, edgar, email, google, recipe-book, spotify) now declare it as an
+optional peer, so npm no longer installs or warns about it for a host without one; the scaffold from
+`create-mulmoclaude-plugin@0.2.1` does the same. A plugin build in this repo now fails if it bundles a required peer.
+
+## [2.18.0] - 2026-12-03
+
+**Build a plugin with the agent from Settings; open pages pick up installed plugins without a reload.**
+
+Ships `@mulmoclaude/accounting-plugin@6.1.0`, `@mulmoclaude/chart-plugin@6.0.2`, `@mulmoclaude/collection-plugin@7.3.0`, `@mulmoclaude/common@1.6.0`, `@mulmoclaude/core@7.9.1`, `@mulmoclaude/form-plugin@2.3.0`, `@mulmoclaude/google-plugin@6.0.2`, `@mulmoclaude/html-plugin@7.1.0`, `@mulmoclaude/markdown-plugin@7.1.0`, `@mulmoclaude/markdown-utils@3.0.4`, `@mulmoclaude/mulmoscript-plugin@7.1.0`, `@mulmoclaude/spotify-plugin@2.0.4`, `@mulmoclaude/x-plugin@1.0.5`.
+
+### Added
+
+#### Make a plugin with the agent (#3729, #3760, #3763, #3777)
+
+Settings → Installed plugins → **Make a plugin** starts the bundled `mc-mulmoclaude-plugin-create` skill
+(`@mulmoclaude/core@7.9.1`). It asks what the tool is for one question at a time, scaffolds it with
+`create-mulmoclaude-plugin` under the workspace's `plugins/src/<name>`, builds, packs, installs and tries it — again
+after every change. It publishes only when asked, and `npm publish` stays the user's to run. When the agent runs on
+the host it installs with the new `installWorkspacePlugin` MCP tool, which takes a `.tgz` inside the workspace; in the
+Docker sandbox that tool is not offered (the plugin runs in the server), and the skill hands the user
+`npx mulmoclaude plugin add <file> --yes` instead.
+
+#### Open pages load, swap and drop installed plugins' cards without a reload (#3703, #3773)
+
+After a plugin is installed, reinstalled or removed, an open page follows on its own: a new card loads, a changed one
+is swapped, a removed one is dropped. If a replacement fails to load, the card already on the page keeps working, and the load is tried again at the next sync. View URLs carry the
+package's content key, the same scheme MulmoTerminal uses.
+
+#### `plugin add` takes a GitHub URL (#3769)
+
+The URL a browser shows for a repository or one of its releases now installs that release:
+`https://github.com/<owner>/<repo>` (the latest release) and `…/releases/tag/<tag>` mean the same as
+`github:<owner>/<repo>` and `github:<owner>/<repo>#<tag>`, in `mulmoclaude plugin add`, Settings and every other
+host of `@mulmoclaude/core/runtime-plugins` (`parseInstallSource`). Any other URL is refused with the shapes that are
+accepted, instead of "not an npm package name". The ledger still records the `github:` form.
+
+### Changed
+
+#### `create-mulmoclaude-plugin@0.2.0` scaffolds against `gui-chat-protocol` 2.x (#3771, #3768)
+
+Published to npm separately on 2026-12-03 (it is not a launcher dependency). A new plugin now declares
+`gui-chat-protocol` `^2.3.0` (peer + dev) instead of `^1.2.0`, and its sample `View.vue` uses the 2.x
+`dispatch(action, reader)` form with a Zod reader, replacing the 1.x `dispatch<T>()` form. The five in-tree plugins still
+on `^2.1.0` (`bookmarks`, `debug`, `edgar`, `email`, `recipe-book`) moved to `^2.3.0`; that reaches npm with each one's
+next release, and their published `^2.1.0` peers already accept 2.3.0. Also in this release since 0.1.0: the generated
+`vite` and `@vitejs/plugin-vue` ranges match `bookmarks-plugin` (#3743, #3726), and the README uses the Mulmo App /
+MulmoKit terms (#3734).
+
+### Security
+
+#### The sandbox can no longer plant a plugin for the server to run (#3766)
+
+The server runs installed plugins' code outside the sandbox, but the sandbox had the workspace's `plugins/` writable.
+`plugins/` is now mounted read-only into the sandbox, with `plugins/src/` writable on top of it for the plugin-create
+skill's builds. A `--dev-plugin` inside the workspace is refused unless the sandbox is off (`--disable-sandbox`).
+
+## [2.17.0] - 2026-12-03
+
+**Install and remove runtime plugins from the launcher or Settings, without a restart; plugin views follow a host's theme.**
+
+Ships `@mulmoclaude/accounting-plugin@6.1.0`, `@mulmoclaude/chart-plugin@6.0.2`, `@mulmoclaude/collection-plugin@7.3.0`, `@mulmoclaude/common@1.6.0`, `@mulmoclaude/core@7.8.1`, `@mulmoclaude/form-plugin@2.3.0`, `@mulmoclaude/google-plugin@6.0.2`, `@mulmoclaude/html-plugin@7.1.0`, `@mulmoclaude/markdown-plugin@7.1.0`, `@mulmoclaude/markdown-utils@3.0.4`, `@mulmoclaude/mulmoscript-plugin@7.1.0`, `@mulmoclaude/spotify-plugin@2.0.4`, `@mulmoclaude/x-plugin@1.0.5`.
+
+### Added
+
+#### `mulmoclaude plugin add / remove / list` (#3703, #3736)
+
+`npx mulmoclaude plugin add <npm name[@version|@tag]> | github:<owner>/<repo>[#tag] | <path>.tgz` installs a
+runtime plugin into the workspace's `plugins/plugins.json` after showing what it will install and asking first
+(`--yes` skips the question); `remove` takes one out and `list` shows them. The install is
+`@mulmoclaude/core/runtime-plugins`' own, so MulmoTerminal's `plugin` command prints the same lines for the same
+workspace. Hand-editing `plugins.json` stays documented as the recovery path in
+[`docs/plugin-runtime.md`](plugin-runtime.md).
+
+#### Settings → Installed plugins (#3703, #3739)
+
+The browser counterpart of `mulmoclaude plugin`: lists the ledger with the tool each entry offers, installs from an
+npm name or a GitHub release in two steps (**Check** downloads and checks without writing; **Install** proceeds only
+if the plan is still the one shown), and removes an entry (its files and data stay). The API paths, shapes and status
+codes are the ones MulmoTerminal uses.
+
+#### An installed or removed plugin is offered from the next message (#3703, #3749)
+
+The server watches `plugins/` and reloads the ledger after a change, so a plugin installed by the command, by
+Settings or by MulmoTerminal is offered from the next message, in every role, without restarting MulmoClaude. A turn
+already running keeps the tools it started with. A plugin loaded once is not set up again on reload unless its
+package file changed.
+
+#### A stale sandbox image is rebuilt in the background (#3728, #3745)
+
+When the sandbox image is older than 30 days and npm's latest Claude Code is newer than the one inside it, the
+server starts on the current image and rebuilds it under the same tag in the background; the next turn uses the new
+image. Offline, nothing is rebuilt and the stale warning still fires.
+
+### Changed
+
+#### The Markdown, HTML, Form, MulmoScript and collection views follow the host's theme (#3751, #3752, #3754, #3755, #3756, #3757)
+
+Each colour these views draw reads a host theme variable (`--bg-panel`, `--text`, `--accent`, …) and falls back to
+the colour it had, so MulmoClaude, which defines none of them, looks exactly as before. A host that does define
+them (MulmoTerminal's light and dark themes) gets the views in its own colours. Pages, slides and custom views keep
+their own backgrounds. The role table is [`plans/feat-plugin-views-follow-host-theme.md`](../plans/feat-plugin-views-follow-host-theme.md).
+
+### Fixed
+
+#### Two writers no longer undo each other's plugin installs (#3703, #3741)
+
+Every edit of `plugins/plugins.json` — by the launcher command, Settings or MulmoTerminal — now holds a lock file and
+re-reads the ledger under it, so a plugin installed or removed by another writer in between is no longer silently
+reverted (`@mulmoclaude/core@7.8.0`).
+
+## [2.16.0] - 2026-12-01
+
+**`npx mulmoclaude` starts the server as JavaScript with plain node — no more transpiling on every start.**
+
+Ships `@mulmoclaude/accounting-plugin@6.1.0`, `@mulmoclaude/chart-plugin@6.0.2`, `@mulmoclaude/collection-plugin@7.2.0`, `@mulmoclaude/common@1.6.0`, `@mulmoclaude/core@7.5.0`, `@mulmoclaude/form-plugin@2.2.0`, `@mulmoclaude/google-plugin@6.0.2`, `@mulmoclaude/html-plugin@7.0.2`, `@mulmoclaude/markdown-plugin@7.0.2`, `@mulmoclaude/markdown-utils@3.0.4`, `@mulmoclaude/mulmoscript-plugin@7.0.2`, `@mulmoclaude/spotify-plugin@2.0.4`, `@mulmoclaude/x-plugin@1.0.5`.
+
+### Changed
+
+#### `npx mulmoclaude` runs the server as JS with plain node (#3694, #3697, #3700, #3701)
+
+The launcher used to ship `server/` and `src/` as TypeScript and start them through `tsx`, which transpiled the
+server on every start. Packing now transpiles them to JS in place, and the launcher starts `server/index.js` (and
+`mulmoclaude token`'s CLI) with plain `node`. The MCP broker bundle is rebuilt on every pack, since its source
+fallback is no longer in the package.
+
+A runtime plugin whose `dist/index.js` only loaded because `tsx` guessed an extension now fails to load under
+`npx mulmoclaude`; [`docs/plugin-runtime.md`](plugin-runtime.md) states what plain `node` needs. If the server dies
+from a signal, the launcher exits with `128` plus the signal number, as it did under `tsx`.
+
+Packing fails on any relative import reachable from the launcher that plain node could not load: a missing file, a
+wrong-case path, a JSON import, a target outside the package, or a relative specifier built at run time. Every module
+reference is read from TypeScript's syntax tree, including those behind a lazy `import()`. `esbuild` is now a declared
+devDependency.
+
+### Added
+
+#### Installing a runtime plugin is shared through `@mulmoclaude/core/runtime-plugins` (#3690)
+
+`installRuntimePlugin` installs a plugin from npm (`<name>[@<exact version or dist-tag>]`, tarball checked against the
+registry's integrity) or from a GitHub release (`github:<owner>/<repo>[#<tag>]`, its one `.tgz` asset) into the
+workspace ledger, after the host's own confirmation; `uninstallRuntimePlugin` takes an entry out. Ledger entries gain an
+optional `source`. No plugin code runs at install. MulmoClaude has no install command yet; MulmoTerminal's uses this.
+
+#### The runtime-plugin ledger and loader are shared through `@mulmoclaude/core/runtime-plugins` (#3690)
+
+Reading `plugins/plugins.json`, extracting each plugin's tgz and loading it now live in core, so MulmoTerminal,
+which opens the same workspace, loads an installed plugin with the same code. Nothing changes for a MulmoClaude user.
+
+#### A host can bind one card's collection or accounting requests to another server (#3688, #3689)
+
+`provideCollectionUi(() => binding)` and `provideAccountingHost({ apiCall, subscribe, projectScope })` put a host's
+own binding around one card's component tree, so its requests and subscriptions go to another server while every
+other surface keeps the global ones. A card's own project scope is applied on top of that binding, and a card that
+names no project never borrows the global host's. Nothing provided, nothing changes — MulmoClaude does not use them;
+MulmoTerminal does, to show a remote machine's cards.
+
+## [2.15.1] - 2026-11-27
+
+**Windows finds a natively installed Claude Code; copying a code block no longer adds a blank line.**
+
+Ships `@mulmoclaude/accounting-plugin@6.0.2`, `@mulmoclaude/chart-plugin@6.0.2`, `@mulmoclaude/collection-plugin@7.1.1`, `@mulmoclaude/common@1.6.0`, `@mulmoclaude/core@7.3.1`, `@mulmoclaude/form-plugin@2.2.0`, `@mulmoclaude/google-plugin@6.0.2`, `@mulmoclaude/html-plugin@7.0.2`, `@mulmoclaude/markdown-plugin@7.0.2`, `@mulmoclaude/markdown-utils@3.0.4`, `@mulmoclaude/mulmoscript-plugin@7.0.2`, `@mulmoclaude/spotify-plugin@2.0.4`, `@mulmoclaude/x-plugin@1.0.5`.
+
+### Fixed
+
+#### Windows: `claude.exe` from the native installer or WinGet (#3681, #3686)
+
+The launcher's start-up check passed, but every chat then failed with `claude CLI binary not found`, because the
+server only looked for `claude.exe` inside an npm / Yarn / pnpm global install. It now asks `where claude` and uses a
+`claude.exe` found on PATH as-is, in the same PATH order the start-up check resolves, and falls back to the native
+installer's `%USERPROFILE%\.local\bin\claude.exe`. With both a native and an npm install, whichever comes first on
+PATH is used — the one `claude --version` runs — so such a host can switch to the native binary.
+
+#### Code-block copy keeps the author's lines (#3682)
+
+With `marked` 18.2.1 and later, a fenced block that ends in a blank line keeps that line's terminator, so the copy
+button pasted a trailing newline nobody wrote. Both block styles now drop exactly one terminator.
+
 ## [2.15.0] - 2026-11-21
 
 **Collections can hide the built-in Calendar and Kanban toggles.**
@@ -199,7 +440,6 @@ this machine. A load through a tunnel or reverse proxy — a public `Host`, or a
 `Via`-style header — gets a page without it, so putting MulmoClaude behind ngrok, cloudflared or similar no longer gives
 the token to anyone who can reach that address. The web UI therefore does not work through such a proxy; use the remote
 host for a phone. The dev server applies the same rule. A process on the same machine can still read the token.
-
 
 ## [2.11.0] - 2026-11-06
 

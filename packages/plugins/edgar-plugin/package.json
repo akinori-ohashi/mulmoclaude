@@ -1,7 +1,10 @@
 {
   "name": "@mulmoclaude/edgar-plugin",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "SEC EDGAR runtime plugin for MulmoClaude — wraps the public EDGAR API as one tool with kind-discriminated dispatch. Server-only; no Vue View.",
+  "mulmoclaude": {
+    "loader": true
+  },
   "type": "module",
   "main": "./dist/index.js",
   "exports": {
@@ -22,15 +25,20 @@
     "lint": "eslint src test"
   },
   "peerDependencies": {
-    "gui-chat-protocol": "^2.1.0",
+    "gui-chat-protocol": "^2.3.0",
     "zod": "^4.3.6"
   },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    }
+  },
   "devDependencies": {
-    "@types/node": "^26.6.5",
-    "gui-chat-protocol": "^2.1.0",
+    "@types/node": "^26.6.11",
+    "gui-chat-protocol": "^2.3.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
-    "vite": "^8.3.7",
+    "vite": "^8.4.1",
     "vite-plugin-dts": "^5.1.2",
     "zod": "^4.6.7"
   },

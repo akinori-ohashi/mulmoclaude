@@ -2,11 +2,12 @@
 
 // MulmoClaude launcher — `npx mulmoclaude` entry point.
 //
-// Ships with server source (TypeScript) + pre-built client (Vite).
-// Runs the server via tsx (TypeScript executor).
+// Ships with the server compiled to JS by prepare-dist.js + pre-built client
+// (Vite), and runs the server with plain node.
 
 import { execFileSync, execSync, spawn, spawnSync } from "child_process";
 import { existsSync } from "fs";
+import { constants as osConstants } from "os";
 import { createRequire } from "module";
 import { join, dirname, delimiter as PATH_DELIMITER } from "path";
 import { fileURLToPath } from "url";
@@ -14,20 +15,21 @@ import { fileURLToPath } from "url";
 // Shared with `server/index.ts` — the launcher and the dev server use
 // the same probe + fallback logic. See server/utils/port.mjs for why
 // it's plain JS rather than TypeScript.
-import { isPortFree, findAvailablePort, MAX_PORT_PROBES } from "../server/utils/port.mjs";
-import { parseDevPluginArgs } from "../server/utils/dev-plugin-args.mjs";
-import { cliFlagHelpLines, flagEnvOverrides } from "../server/utils/cli-flags.mjs";
-import { parseEnvFile, mergeLaunchEnv, describeLaunchEnvLoad } from "../server/utils/launch-env.mjs";
-import { LAUNCH_ENV_PATH_VAR } from "../server/utils/launch-vars.mjs";
-import { findLiveInstancePort, instanceGuardMessage, serverPortPathIn, shouldStopForRunningInstance } from "../server/utils/instance-guard.mjs";
-import { resolveWorkspacePath } from "../server/utils/workspace-path.mjs";
-import { slowStartMessage, waitUntilReady } from "../server/utils/wait-ready.mjs";
+import { isPortFree, findAvailablePort, MAX_PORT_PROBES } from "../dist/server/utils/port.mjs";
+import { parseDevPluginArgs } from "../dist/server/utils/dev-plugin-args.mjs";
+import { cliFlagHelpLines, flagEnvOverrides } from "../dist/server/utils/cli-flags.mjs";
+import { parseEnvFile, mergeLaunchEnv, describeLaunchEnvLoad } from "../dist/server/utils/launch-env.mjs";
+import { LAUNCH_ENV_PATH_VAR } from "../dist/server/utils/launch-vars.mjs";
+import { findLiveInstancePort, instanceGuardMessage, serverPortPathIn, shouldStopForRunningInstance } from "../dist/server/utils/instance-guard.mjs";
+import { resolveAbsoluteWorkspacePath } from "../dist/server/utils/workspace-path.mjs";
+import { slowStartMessage, waitUntilReady } from "../dist/server/utils/wait-ready.mjs";
+import { exitCodeOf } from "../dist/server/utils/exit-codes.mjs";
 
 const require = createRequire(import.meta.url);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PKG_DIR = join(__dirname, "..");
-const SERVER_ENTRY = join(PKG_DIR, "server", "index.ts");
+const SERVER_ENTRY = join(PKG_DIR, "dist", "server", "index.js");
 const DEFAULT_PORT = 3001;
 
 // ── Helpers ─────────────────────────────────────────────────
@@ -66,38 +68,32 @@ function printReadyBanner(url) {
   console.log("");
 }
 
-// Resolve tsx's CLI entry via Node's module resolution so this works
-// whether tsx is nested (`npx`/local install) or hoisted (`npm i -g`).
-// tsx doesn't export `./cli`, so locate via its package.json + `bin`.
-function resolveTsxCli() {
-  try {
-    const tsxPkgJson = require.resolve("tsx/package.json");
-    // Path is the resolved location of tsx's own package.json under
-    // node_modules — not user-influenced, so the dynamic require is
-    // safe. require.resolve already validated the path.
-    // eslint-disable-next-line security/detect-non-literal-require -- resolved package.json path from require.resolve, not user input
-    const tsxPkg = require(tsxPkgJson);
-    return join(dirname(tsxPkgJson), tsxPkg.bin);
-  } catch {
-    error("Failed to locate 'tsx' — the package may be installed incorrectly.");
-    return process.exit(1);
-  }
-}
-
 // ── Parse args ──────────────────────────────────────────────
 
 const args = process.argv.slice(2);
+
+// Edits the workspace's plugin ledger and exits — it never starts a server.
+// Before the launcher's own --help, so `plugin --help` reaches the plugin usage.
+// Imported lazily so the launch path does not load core's installer.
+if (args[0] === "plugin") {
+  const { runPluginCommand } = await import("../dist/server/utils/launcher/plugin.mjs");
+  process.exit(await runPluginCommand(args.slice(1)));
+}
+
 if (args.includes("--help") || args.includes("-h")) {
   console.log(`
 Usage: npx mulmoclaude [options]
        npx mulmoclaude create-shortcut [--dir <path>] [--yes]
        npx mulmoclaude token add <name> [--scope <scope>]... | list | revoke <name>
+       npx mulmoclaude plugin add <source> [--yes] | remove <name> | list
 
 Commands:
   create-shortcut      Create a clickable MulmoClaude.app (macOS) so the
                        app can be started without a terminal
   token                Issue, list or revoke a named token for a bridge or
                        script; each can be revoked without touching the others
+  plugin               Install, remove or list the workspace's plugins
+                       (\`mulmoclaude plugin --help\` for the sources it takes)
 
 Options:
   --port <number>      Server port (default: ${DEFAULT_PORT})
@@ -124,7 +120,7 @@ if (args.includes("--version")) {
 // server. Imported lazily because the icon builder pulls in `sharp`,
 // which nothing else on the launch path needs.
 if (args[0] === "create-shortcut") {
-  const { runCreateShortcut } = await import("../server/utils/launcher/create-shortcut.mjs");
+  const { runCreateShortcut } = await import("../dist/server/utils/launcher/create-shortcut.mjs");
   const { version } = require(join(PKG_DIR, "package.json"));
   process.exit(await runCreateShortcut(args.slice(1), { version }));
 }
@@ -132,10 +128,10 @@ if (args[0] === "create-shortcut") {
 // Edits the client-token store and exits — it never starts a server, and a
 // running one picks the change up on its next request.
 if (args[0] === "token") {
-  const result = spawnSync(process.execPath, [resolveTsxCli(), join(PKG_DIR, "server", "api", "auth", "clientTokenCli.ts"), ...args.slice(1)], {
+  const result = spawnSync(process.execPath, [join(PKG_DIR, "dist", "server", "api", "auth", "clientTokenCli.js"), ...args.slice(1)], {
     stdio: "inherit",
   });
-  process.exit(result.status ?? 1);
+  process.exit(exitCodeOf(result.status, result.signal, osConstants.signals));
 }
 
 const { requestedPort, portExplicit } = parsePortArg();
@@ -228,7 +224,7 @@ if (launchEnvSummary) log(launchEnvSummary);
 // rather than left to the server so the stop arrives before
 // "Starting MulmoClaude on port …" claims otherwise.
 const allowMultipleInstances = args.includes("--allow-multiple-instances") || baseEnv.MULMOCLAUDE_ALLOW_MULTIPLE_INSTANCES === "1";
-const workspacePath = resolveWorkspacePath({ processEnv: baseEnv });
+const workspacePath = resolveAbsoluteWorkspacePath({ processEnv: baseEnv }, process.cwd());
 const livePort = allowMultipleInstances ? null : await findLiveInstancePort(serverPortPathIn(workspacePath));
 if (livePort !== null && shouldStopForRunningInstance({ livePort, allowMultiple: allowMultipleInstances })) {
   error(instanceGuardMessage(livePort));
@@ -262,14 +258,17 @@ async function chooseAvailablePort(requested, explicit) {
 
 log(`Starting MulmoClaude on port ${port}...`);
 
-const tsxCli = resolveTsxCli();
-
 const serverEnv = {
   ...baseEnv,
   NODE_ENV: "production",
   PORT: String(port),
   MULMOCLAUDE_AGENT_BACKEND: agentBackend,
 };
+// The server runs from the package folder, so a relative workspace would be read against that and
+// not the folder the launcher (and `mulmoclaude plugin`) read it against.
+if (baseEnv.MULMOCLAUDE_WORKSPACE_PATH) {
+  serverEnv.MULMOCLAUDE_WORKSPACE_PATH = workspacePath;
+}
 if (devPluginPaths.length > 0) {
   serverEnv.MULMOCLAUDE_DEV_PLUGINS = devPluginPaths.join(PATH_DELIMITER);
 }
@@ -300,7 +299,7 @@ for (const [flagEnv, value] of Object.entries(flagEnvOverrides(args))) {
   log(`[flag] ${flagEnv}=${value}`);
 }
 
-const server = spawn(process.execPath, [tsxCli, SERVER_ENTRY], {
+const server = spawn(process.execPath, [SERVER_ENTRY], {
   cwd: PKG_DIR,
   env: serverEnv,
   stdio: "inherit",
@@ -342,6 +341,6 @@ process.on("SIGTERM", () => {
   process.exit(0);
 });
 
-server.on("exit", (code) => {
-  process.exit(code ?? 1);
+server.on("exit", (code, signal) => {
+  process.exit(exitCodeOf(code, signal, osConstants.signals));
 });

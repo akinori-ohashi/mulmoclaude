@@ -8,12 +8,15 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { diffPathspec, externalSourceRoots, isReleasePath, shippedRoots } from "../../../scripts/packages/audit-releases.mjs";
+import { candidateTargets, relativeReferences, trackedFiles } from "../../../scripts/mulmoclaude/importGraph.mjs";
 
 const launcher = {
   dir: "packages/mulmoclaude",
   name: "mulmoclaude",
-  files: ["bin/", "client/", "server/", "src/", "Dockerfile.sandbox", "sandbox-entrypoint.sh"],
+  files: ["bin/", "dist/", "Dockerfile.sandbox", "sandbox-entrypoint.sh"],
 };
 
 const plugin = {
@@ -23,8 +26,17 @@ const plugin = {
 };
 
 describe("externalSourceRoots", () => {
-  it("gives the launcher the repo-root dirs prepack copies in", () => {
-    assert.deepEqual(externalSourceRoots(launcher), ["server", "src", "Dockerfile.sandbox", "sandbox-entrypoint.sh"]);
+  it("gives the launcher the repo-root files prepack builds from", () => {
+    assert.deepEqual(externalSourceRoots(launcher), [
+      "Dockerfile.sandbox",
+      "sandbox-entrypoint.sh",
+      "scripts/mulmoclaude/compileServer.mjs",
+      "scripts/build-hooks.mjs",
+      "scripts/build-mcp-broker.mjs",
+      "index.html",
+      "vite.config.ts",
+      "scripts/lib",
+    ]);
   });
 
   it("gives every other workspace none", () => {
@@ -37,8 +49,7 @@ describe("diffPathspec", () => {
   it("widens the launcher's diff beyond its own directory", () => {
     const spec = diffPathspec(launcher);
     assert.ok(spec.includes("packages/mulmoclaude"), "own dir still covered");
-    assert.ok(spec.includes("server"), "root server/ is what only the launcher ships");
-    assert.ok(spec.includes("src"), "root src/ feeds both src/ and the client bundle");
+    assert.ok(spec.includes("Dockerfile.sandbox"), "the sandbox build context is copied in from the root");
   });
 
   it("leaves other workspaces scoped to their own directory", () => {
@@ -47,9 +58,10 @@ describe("diffPathspec", () => {
 });
 
 describe("isReleasePath — launcher", () => {
-  it("counts repo-root app code as shipped", () => {
-    assert.equal(isReleasePath(launcher, "server/agent/stream.ts"), true);
-    assert.equal(isReleasePath(launcher, "src/utils/session/sessionHelpers.ts"), true);
+  it("counts the app code it compiles into dist/ as shipped", () => {
+    assert.equal(isReleasePath(launcher, "packages/mulmoclaude/server/agent/stream.ts"), true);
+    assert.equal(isReleasePath(launcher, "packages/mulmoclaude/src/utils/session/sessionHelpers.ts"), true);
+    assert.equal(isReleasePath(launcher, "packages/mulmoclaude/test/agent/test_injectedText.ts"), false);
     assert.equal(isReleasePath(launcher, "Dockerfile.sandbox"), true);
     assert.equal(isReleasePath(launcher, "sandbox-entrypoint.sh"), true);
   });
@@ -60,7 +72,7 @@ describe("isReleasePath — launcher", () => {
 
   it("does NOT count other repo-root paths", () => {
     assert.equal(isReleasePath(launcher, "docs/package-releases.md"), false);
-    assert.equal(isReleasePath(launcher, "test/agent/test_injectedText.ts"), false);
+    assert.equal(isReleasePath(launcher, "test/scripts/test_lint_summary.ts"), false);
     assert.equal(isReleasePath(launcher, "scripts/packages/audit-releases.mjs"), false);
   });
 
@@ -102,5 +114,36 @@ describe("shippedRoots", () => {
 
   it("returns none when the package declares no files", () => {
     assert.deepEqual(shippedRoots({}), []);
+  });
+});
+
+// Every repo-local file vite.config.ts loads shapes dist/client, which only the launcher ships (#3716).
+// Walked rather than listed, so a helper the config starts importing later cannot slip past the audit.
+describe("launcher release roots — the client build's inputs", () => {
+  const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
+  const PARSED_EXTENSIONS = new Set([".ts", ".mts", ".cts", ".tsx", ".js", ".mjs", ".cjs", ".jsx", ".vue"]);
+  // Resolved with the import-graph tool's own rules (extensions, `.js` → TS source, directory entries, queries),
+  // against the tracked files, so the walk sees what Vite could load rather than a hand-picked subset.
+  const importClosure = (entry: string): string[] => {
+    const tracked = new Set(trackedFiles(REPO_ROOT));
+    const seen = new Set<string>();
+    const queue = [entry];
+    while (queue.length > 0) {
+      const file = queue.pop() ?? "";
+      if (seen.has(file)) continue;
+      seen.add(file);
+      if (!PARSED_EXTENSIONS.has(path.posix.extname(file))) continue;
+      for (const { specifier } of relativeReferences(file, readFileSync(path.join(REPO_ROOT, file), "utf8"))) {
+        queue.push(...candidateTargets(tracked, file, specifier));
+      }
+    }
+    return [...seen];
+  };
+
+  it("counts index.html and every file vite.config.ts loads as a launcher release path", () => {
+    const inputs = ["index.html", ...importClosure("vite.config.ts")];
+    assert.ok(inputs.includes("vite.config.ts"));
+    const missed = inputs.filter((file) => !isReleasePath(launcher, file));
+    assert.deepEqual(missed, [], "a client-build input the launcher audit would not see");
   });
 });

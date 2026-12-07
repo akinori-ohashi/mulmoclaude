@@ -1,14 +1,14 @@
-# Runtime plugins
+# Runtime Mulmo Apps
 
-Workspace-installed and repo-shipped GUI chat plugins that load at server boot without being part of the build-time bundle. Tracks issue [#1043](https://github.com/receptron/mulmoclaude/issues/1043) C-2.
+Workspace-installed and repo-shipped Mulmo Apps (gui-chat-protocol plugins; see [Terminology](plugin-development.md#terminology)) that load at server boot without being part of the build-time bundle. Tracks issue [#1043](https://github.com/receptron/mulmoclaude/issues/1043) C-2.
 
-A runtime plugin is a published npm package that exports a `gui-chat-protocol` `ToolPlugin`: an MCP `TOOL_DEFINITION`, a server-side `execute()` handler, and Vue components (`viewComponent` for the canvas, `previewComponent` for the message preview). The plugin's tarball lives in the workspace (or under `node_modules/` for presets); the boot loader extracts and registers it with the runtime registry, then the frontend dynamic-imports the View when the LLM calls the tool.
+A runtime Mulmo App is a published npm package that exports a `gui-chat-protocol` `ToolPlugin`: an MCP `TOOL_DEFINITION`, a server-side `execute()` handler, and Vue components (`viewComponent` for the canvas, `previewComponent` for the message preview). The Mulmo App's tarball lives in the workspace (or under `node_modules/` for presets); the boot loader extracts and registers it with the runtime registry, then the frontend dynamic-imports the View when the LLM calls the tool.
 
-There are **two sources** of runtime plugins, both feeding the same registry:
+There are **two sources** of runtime Mulmo Apps, both feeding the same registry:
 
 | Source             | Where it lives                                                                                                                                                                                     | Who controls it  | Use case                                               |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------ |
-| **Preset**         | `node_modules/<pkg>/`, listed in [`server/plugins/preset-list.ts`](../server/plugins/preset-list.ts) (kept under `server/` so it's available at runtime in Docker, where `config/` is not mounted) | repo / committer | First-launch UX. Plugins that ship with mulmoclaude.   |
+| **Preset**         | `node_modules/<pkg>/`, listed in [`packages/mulmoclaude/server/plugins/preset-list.ts`](../packages/mulmoclaude/server/plugins/preset-list.ts) (kept under `packages/mulmoclaude/server/` so it's available at runtime in Docker, where `config/` is not mounted) | repo / committer | First-launch UX. Mulmo Apps that ship with mulmoclaude.   |
 | **User-installed** | `~/mulmoclaude/plugins/<pkg>.tgz`, listed in `~/mulmoclaude/plugins/plugins.json`                                                                                                                  | end user         | Per-workspace extensions the user installs themselves. |
 
 `PRESET_PLUGINS` is currently empty — the framework is in place but no preset ships by default. Past attempts to preset `@gui-chat-plugin/weather` produced "name collides with already-loaded runtime plugin" warnings on every boot for users who had also installed it via the workspace ledger; until that double-source state is handled cleanly, presets stay empty and `@gui-chat-plugin/weather` is just one of the packages a user can install themselves.
@@ -17,30 +17,41 @@ On tool-name collision the preset wins (loaded first). Static built-in MCP tools
 
 ## User scenarios
 
-### Scenario 1: user installs a plugin (walkthrough with `@gui-chat-plugin/weather`)
+### Scenario 1: user installs a Mulmo App (walkthrough with `@gui-chat-plugin/weather`)
 
-[`@gui-chat-plugin/weather`](https://www.npmjs.com/package/@gui-chat-plugin/weather) is a good first plugin to install — it exports `fetchWeather` (Japan Meteorological Agency, free public API, no key required) and ships both the server-side handler and a Vue View, so it exercises the whole runtime pipeline (MCP dispatch + canvas render).
+[`@gui-chat-plugin/weather`](https://www.npmjs.com/package/@gui-chat-plugin/weather) is a good first Mulmo App to install — it exports `fetchWeather` (Japan Meteorological Agency, free public API, no key required) and ships both the server-side handler and a Vue View, so it exercises the whole runtime pipeline (MCP dispatch + canvas render).
 
-Phase D (the `yarn plugin:install` CLI) is not yet shipped. Until then, the install path is manual:
+Install it with the launcher's `plugin` command. The install itself is core's `installRuntimePlugin` (see [Installing from code](#installing-from-code)) — the same call MulmoTerminal's `plugin` command makes, so both apps write the shared ledger the same way:
 
 ```bash
-mkdir -p ~/mulmoclaude/plugins
-cd "$(mktemp -d)" && npm pack @gui-chat-plugin/weather
-mv gui-chat-plugin-weather-*.tgz ~/mulmoclaude/plugins/
-
-# Append an entry to ~/mulmoclaude/plugins/plugins.json
-# (create the file with `[]` first if it doesn't exist):
-#   [
-#     {
-#       "name": "@gui-chat-plugin/weather",
-#       "version": "0.1.0",
-#       "tgz": "gui-chat-plugin-weather-0.1.0.tgz",
-#       "installedAt": "2026-05-02T00:00:00.000Z"
-#     }
-#   ]
+npx mulmoclaude plugin add @gui-chat-plugin/weather
 ```
 
-Restart the server. Boot log:
+It prints the ledger it edits, fetches the package, checks it, shows what it is about to install, and asks. An npm package is checked against the registry's integrity hash, and a GitHub release asset against the sha256 digest GitHub recorded for it (an older asset with none is accepted); a package file on disk has no hash to check against. Nothing from the package runs at install time.
+
+- **Sources**: an npm name (`@scope/name`, `name@1.2.0`, `name@next`), a GitHub release (`github:<owner>/<repo>[#<tag>]`, the release's one `.tgz` asset — or the URL a browser shows for it, `https://github.com/<owner>/<repo>` for the latest release or `…/releases/tag/<tag>`), or a package file on disk (`./name-1.2.0.tgz`, `npm pack`'s output, read relative to where you run the command). Anything that starts like a path (`./`, `../`, `/`, a drive letter) or with `file:` is read from disk, and a folder given that way is refused: run `npm pack` in it and add the `.tgz`. A bare name such as `my-plugin` is always an npm name, even when a folder of that name is here.
+- **Workspace**: `MULMOCLAUDE_WORKSPACE_PATH` (from the shell, then `.env` in the folder you run it from), else `~/mulmoclaude` — the rule MulmoClaude itself starts with. A relative value is read against the folder you run it from, and the launcher hands the server that same absolute path. A variable set in the shell wins over `.env` even when it is empty, and an empty value means `~/mulmoclaude`; the first line the command prints is the ledger it edits.
+- **`--yes`** skips the question; without a terminal and without `--yes` the command refuses before downloading anything.
+- **Private GitHub repository**: set `GITHUB_TOKEN` to a token that can read it. Only GitHub's API receives it.
+- `npx mulmoclaude plugin list` shows the ledger; `npx mulmoclaude plugin remove @gui-chat-plugin/weather` takes the entry out and leaves the files and the plugin's data in place.
+
+The same install is in **Settings → Installed plugins**: type a source, **Check** shows what would be installed (nothing is written yet), and **Install** installs exactly that — if the package or the ledger changed since Check, it is refused and you check again. It lists the ledger with the tool each entry offers, and removes entries. A package file on disk is installed only from the terminal (`npx mulmoclaude plugin add ./x.tgz`), since a page must not be able to read arbitrary paths. The server reads `GITHUB_TOKEN` when it starts.
+
+Editing `plugins/plugins.json` by hand still works and is a supported recovery path, but it skips every check above.
+
+**No restart.** A running server watches `plugins/` and reads the ledger again a moment after any change: from the command, from Settings, from MulmoTerminal on the same workspace, or a hand edit (#3703). Its log shows:
+
+```text
+[plugins/runtime] reloaded the installed plugins before=[] after=["@gui-chat-plugin/weather"]
+```
+
+- **From the next message.** The MCP server is started per turn and reads the ledger itself, so the next message sees the new tool; a turn already running keeps the tool list it started with. Calls are routed by package name, so a plugin upgraded in place answers a running turn's calls with its new version.
+- **Every role.** A plugin installed into the ledger is offered to every role, without listing it in the role's `availablePlugins`. Presets and dev plugins still need that, even one sharing a package name with a ledger entry: what counts is where the plugin was loaded from.
+- **The card.** An open page loads a newly installed plugin's View by itself, swaps it when the plugin is reinstalled (even the same version with new contents: the asset URL carries the package's sha256 as `@<contentKey>`), and drops it when the plugin is removed. It syncs on `installed-plugins:changed` and on every reconnect.
+- **Removing.** A removed plugin is no longer offered from the next message; a turn already running still lists it and can still call it. Its server-side setup is not undone until a restart — a task or subscription it registered keeps running — because a loaded module cannot be unloaded.
+- An unchanged plugin is not set up again on a reload: it is remembered by its unpacked folder, which is named after the package file's hash.
+
+At start the boot log shows the same set:
 
 ```text
 [plugins/runtime] loaded requested=1 succeeded=1
@@ -55,31 +66,40 @@ Then in the browser:
 
 Substitute any other `gui-chat-protocol`-shaped package the same way — the steps above are not weather-specific.
 
+### Scenario 1b: user makes their own Mulmo App with the agent
+
+**Settings → Installed plugins → Make a plugin** activates the bundled skill `mc-mulmoclaude-plugin-create` and starts a chat with it. The source goes in the workspace under `plugins/src/<name>`. The ledger watcher reacts only to `plugins.json` and to `.tgz` files directly under `plugins/`, so building there does not trigger a reload. Each build is packed and installed like Scenario 1:
+
+- an agent running on this machine calls the MCP tool `installWorkspacePlugin({ path })` with the `.tgz`. The path is relative to the workspace or absolute, and must be inside it; the install is the same core call as the command;
+- an agent in the Docker sandbox is not offered that tool, and the server refuses it there. The plugin runs in the server, so installing it from the sandbox would be a way out. The skill gives the user `npx mulmoclaude plugin add <file>` to run instead.
+
+See [plugin-development.md](plugin-development.md#make-one-with-the-agent-outside-this-repo).
+
 ### Scenario 2: mix preset + user-installed
 
-Both sources merge into the same registry. The user-installed plugin sees presets and vice versa; on collision the preset wins. (Currently no presets ship — see the table above — so the practical layout is "user-installed only".)
+Both sources merge into the same registry. The user-installed Mulmo App sees presets and vice versa; on collision the preset wins. (Currently no presets ship — see the table above — so the practical layout is "user-installed only".)
 
 ### Scenario 3: collisions
 
 There are three flavours of collision and the behaviour differs by source:
 
-1. **Runtime plugin name collides with a manifest-listed GUI plugin or a pure MCP tool** (everything fed into `MCP_PLUGIN_NAMES` plus `mcpToolDefs` keys: `notify`, `readXPost`, `searchX`, plus the manifest entries in [`src/plugins/server.ts`](../src/plugins/server.ts)). The runtime loader **rejects** the entry at registration time. The boot log records this:
+1. **Runtime Mulmo App name collides with a manifest-listed GUI Mulmo App or a pure MCP tool** (everything fed into `MCP_PLUGIN_NAMES` plus `mcpToolDefs` keys: `notify`, `readXPost`, `searchX`, plus the manifest entries in [`packages/mulmoclaude/src/plugins/server.ts`](../packages/mulmoclaude/src/plugins/server.ts)). The runtime loader **rejects** the entry at registration time. The boot log records this:
 
    ```text
    [plugins/registry] skipping runtime plugin — name collides with static tool plugin=@x/notify-clone tool=notify
    ```
 
-2. **Runtime plugin name collides with a build-time-bundled GUI plugin that is NOT in the manifest** (the legacy entries in [`src/tools/index.ts`](../src/tools/index.ts) under keys like `"text-response"`, `manageScheduler`, etc. that aren't agent-callable). The runtime loader does NOT see these names; it accepts the runtime entry. The frontend's `getPlugin(name)` lookup checks the static map first, so the build-time entry shadows the runtime one for rendering. The runtime entry is still listed by `getAllPluginNames()` and visible to MCP, so this state is best avoided — use a different `TOOL_DEFINITION.name` for runtime plugins.
+2. **Runtime Mulmo App name collides with a build-time-bundled GUI Mulmo App that is NOT in the manifest** (the legacy entries in [`packages/mulmoclaude/src/tools/index.ts`](../packages/mulmoclaude/src/tools/index.ts) under keys like `"text-response"`, `manageScheduler`, etc. that aren't agent-callable). The runtime loader does NOT see these names; it accepts the runtime entry. The frontend's `getPlugin(name)` lookup checks the static map first, so the build-time entry shadows the runtime one for rendering. The runtime entry is still listed by `getAllPluginNames()` and visible to MCP, so this state is best avoided — use a different `TOOL_DEFINITION.name` for runtime Mulmo Apps.
 
-3. **Runtime-vs-runtime collision** (preset and user-installed both register the same `TOOL_DEFINITION.name`, or two user-installed plugins do). First-loaded wins; presets are loaded before user-installed, so a preset always wins. The skipped entry is logged with `reason=runtime`.
+3. **Runtime-vs-runtime collision** (preset and user-installed both register the same `TOOL_DEFINITION.name`, or two user-installed Mulmo Apps do). First-loaded wins; presets are loaded before user-installed, so a preset always wins. The skipped entry is logged with `reason=runtime`.
 
 Future work (out of scope for this PR): reject case 2 at registration time too, by feeding the static-map keys into `MCP_PLUGIN_NAMES`-equivalent collision sets server-side.
 
 ## Test scenarios
 
-### Manual smoke (user-installed plugin)
+### Manual smoke (user-installed Mulmo App)
 
-Install `@gui-chat-plugin/weather` (or any other `gui-chat-protocol`-shaped plugin) into the workspace ledger first — see _Scenario 1_ above — then:
+Install `@gui-chat-plugin/weather` (or any other `gui-chat-protocol`-shaped Mulmo App) into the workspace ledger first — see _Scenario 1_ above — then:
 
 ```bash
 yarn install
@@ -122,33 +142,58 @@ npx tsx scripts/verify-phase-c.mts
 Asserts:
 
 - `/api/plugins/runtime/list` returns the preset (and any user-installed) entries.
-- Each plugin's `dist/vue.js` and `dist/style.css` fetch as 200.
+- Each Mulmo App's `dist/vue.js` and `dist/style.css` fetch as 200.
 - Dynamic-importing `dist/vue.js` resolves the bare `import "vue"` (via importmap) to the host's Vue instance — `HostVue === PluginVue`.
-- The plugin module exports a `viewComponent` and a `previewComponent` that the runtime registry can index.
+- The Mulmo App module exports a `viewComponent` and a `previewComponent` that the runtime registry can index.
 
 ### Automated: server-side unit tests
 
 ```bash
-npx tsx --test test/plugins/test_preset_loader.ts
-npx tsx --test test/plugins/test_runtime_loader.ts
-npx tsx --test test/plugins/test_runtime_registry.ts
-npx tsx --test test/api/routes/test_runtimePluginRoot.ts
+npx tsx --test packages/mulmoclaude/test/plugins/test_preset_loader.ts
+npx tsx --test packages/mulmoclaude/test/plugins/test_runtime_loader.ts
+npx tsx --test packages/mulmoclaude/test/plugins/test_runtime_registry.ts
+npx tsx --test packages/mulmoclaude/test/api/routes/test_runtimePluginRoot.ts
 ```
 
 Cover:
 
-- `loadPresetPlugins` reads every entry from `server/plugins/preset-list.ts`, resolves it against `node_modules/<pkg>/`, and produces `RuntimePlugin` records with non-empty version + valid `TOOL_DEFINITION`.
+- `loadPresetPlugins` reads every entry from `packages/mulmoclaude/server/plugins/preset-list.ts`, resolves it against `node_modules/<pkg>/`, and produces `RuntimePlugin` records with non-empty version + valid `TOOL_DEFINITION`.
 - `loadPluginFromCacheDir` (used by both loader paths) handles missing `package.json`, malformed JSON, missing `TOOL_DEFINITION`, wrong shape, missing entry file, and the legacy `main` fallback.
 - `registerRuntimePlugins` enforces the collision policy: static names win, runtime first-loaded wins on intra-runtime collision, repeated registration replaces the set.
-- `pluginAssetScope` gives the verified scope a registered plugin's assets are served from: a plugin installed into the workspace is anchored at the workspace, so a cache folder replaced by a link out is refused; a preset at its own realpath. Encoded `../` in either segment never matches a registered name.
+- `pluginAssetScope` gives the verified scope a registered Mulmo App's assets are served from: a Mulmo App installed into the workspace is anchored at the workspace, so a cache folder replaced by a link out is refused; a preset at its own realpath. Encoded `../` in either segment never matches a registered name.
 
 ### Automated: Docker MCP smoke
 
 ```bash
-npx tsx --test test/agent/test_mcp_docker_smoke.ts
+npx tsx --test packages/mulmoclaude/test/agent/test_mcp_docker_smoke.ts
 ```
 
 Verifies the MCP child process boots inside the Docker sandbox (the runtime loader runs in a `runtimeReady` Promise instead of top-level await because the container's tsx output target is cjs).
+
+## Installing from code
+
+`@mulmoclaude/core/runtime-plugins` writes the ledger the same way for every host:
+
+```ts
+import { installRuntimePlugin, uninstallRuntimePlugin } from "@mulmoclaude/core/runtime-plugins";
+
+const result = await installRuntimePlugin("@gui-chat-plugin/weather@2.1.0", {
+  paths: { pluginsDir: "<workspace>/plugins", ledgerPath: "<workspace>/plugins/plugins.json" },
+  fetch,
+  githubToken: process.env.GITHUB_TOKEN, // optional: rate limits and private repositories
+  confirm: async (plan) => askTheUser(plan), // name, version, source, tgz, and the entry it replaces
+});
+// result.status: "installed" | "cancelled" | "failed"
+```
+
+- The source is `<npm name>[@<exact version or dist-tag>]`, `github:<owner>/<repo>[#<tag>]`, or `file:<absolute path>.tgz`. A `https://github.com/` (or `www.github.com`) URL is read as the `github:` source it names: the repository itself or `…/releases/latest` as the latest release, `…/releases/tag/<tag>` as that tag; any other URL — another host, `http:`, a port other than the https default, credentials, a branch or file path, an empty segment or an encoded `#` or `/` inside the owner or repo — is refused with the shapes that are accepted, and the ledger records the `github:` form as for any GitHub install (a package file already on disk, such as `npm pack`'s output). A version range is refused. A `file:` path must be absolute — core has no working directory, so the host resolves a relative one — and a folder is not accepted, since packing it would run its lifecycle scripts.
+- npm: the tarball is checked against the registry's `dist.integrity` (its strongest of sha512 / sha384 / sha256; sha1 is not accepted). GitHub: the release must carry exactly one `.tgz` asset, and when GitHub recorded a `sha256:` digest for it the bytes must match (an older asset with no digest is accepted). The registry and API bases must be https. A file: it is opened once and read from that handle, never fetched, under the same size cap and deadline as a download; something that is not a regular file (a directory, a FIFO) is refused without waiting on it.
+- The package is unpacked into a temporary folder beside `plugins/` and its `package.json` read — an npm name, an exact semver version, a server entry that exists. A package holding a symlink that leads outside it is refused. For npm the name and version must be the ones asked for; for GitHub and a file, the package's own `package.json` decides. **None of the Mulmo App's code runs at install**; the host loads it at its next start, where a tool-name collision is refused as before, and where an entry whose realpath leaves its unpacked folder is skipped.
+- After `confirm` returns true, the tgz is written into `plugins/` under `npm pack`'s file name plus a short hash of its bytes (`scope-name-1.2.3-0123456789ab.tgz`), so a file an existing entry points at is never overwritten, and the entry goes into the ledger with `source` (`npm:<name>@<version>` / `github:<owner>/<repo>#<tag>` / `file:<path>`). A file's bytes are copied, so the entry does not depend on the original staying where it was. An entry of the same name takes the first such entry's place and any duplicates are dropped; every other value in the ledger — including entries the parser skips — is kept. A ledger that is not a JSON array is refused, not overwritten. If the ledger write fails, the new file is removed again.
+- Every ledger edit — the install's write and an uninstall — holds a lock file beside the ledger (`plugins.json.lock`, created exclusively), so MulmoClaude's server, its `plugin` command and MulmoTerminal on one workspace edit it one at a time. The install's write reads the ledger again under the lock rather than writing back the copy it read before downloading, so an entry another writer added or removed meanwhile is kept as they left it; if the entry this install replaces is no longer the one the plan showed, the install fails without writing. A writer waits up to `LEDGER_LOCK_WAIT_MS` for the lock and then fails. Nothing removes another writer's lock automatically — a takeover cannot be made safe with files alone, and an edit holds the lock for milliseconds — so a lock left behind means a writer crashed mid-edit; when the pid recorded in it is not running, the error names the file to remove. Hosts that edit the ledger themselves can use `withLedgerLock`.
+- Each entry unpacks to `plugins/.cache/<name>/<version>/<content key>/`, the full sha256 of the package file's bytes, in hex. The file is read once at load, from one handle and to at most the same 50 MiB as a download, and those same bytes are hashed and unpacked. They are unpacked into a unique sibling folder and renamed into place, so two hosts on one workspace never see each other's partial tree; when both unpack the same key, the first complete folder is kept, and a folder at the destination is never removed. Different bytes of one version — a same-version reinstall, two ledger paths sharing a basename, or a file replaced in place by hand — unpack to different folders, so their server entries import from different `file://` URLs. A host that reloads the ledger while running is not handed the server module it imported before. The browser View's URL is built by the host from the name and version (`assetBase`); MulmoClaude and MulmoTerminal add the content key to its path (`@<contentKey>`), so different bytes of one version are a different URL to an open page. Install never deletes a folder a running host may still be serving from. A replaced version's old folder stays on disk, as an uninstalled Mulmo App's does. A cache in the older `<name>/<version>/` layout is no longer read; the next start unpacks the entry once into the new folder.
+- Downloads have a deadline covering the whole transfer (a fetch that never answers included) and a size cap enforced while reading; a package must also expand to at most 256 MiB, measured while it is inflated and before anything is unpacked.
+- `uninstallRuntimePlugin(name, paths)` removes the entry and leaves the tgz, the cache and the Mulmo App's data.
 
 ## How to add a preset
 
@@ -158,7 +203,7 @@ Verifies the MCP child process boots inside the Docker sandbox (the runtime load
    yarn add @some-org/some-plugin
    ```
 
-2. Append an entry to [`server/plugins/preset-list.ts`](../server/plugins/preset-list.ts):
+2. Append an entry to [`packages/mulmoclaude/server/plugins/preset-list.ts`](../packages/mulmoclaude/server/plugins/preset-list.ts):
 
    ```ts
    export const PRESET_PLUGINS: readonly PresetPlugin[] = [{ packageName: "@gui-chat-plugin/weather" }, { packageName: "@some-org/some-plugin" }];
@@ -166,11 +211,13 @@ Verifies the MCP child process boots inside the Docker sandbox (the runtime load
 
 3. Restart the server.
 
-The plugin's tool name must NOT collide with any static MCP tool or any other runtime plugin (the registration log will reject collisions).
+The Mulmo App's tool name must NOT collide with any static MCP tool or any other runtime Mulmo App (the registration log will reject collisions).
 
-## How to write a plugin
+A preset is loaded from `node_modules`, so its server side can import packages. A ledger install is unpacked under `plugins/.cache/` with no `node_modules` above it. The server, which runs the plugin, imports it there with no resolver hook, so only Node's built-ins resolve. The sandbox's MCP child has a fallback for scoped packages, but a plugin the server cannot load is not offered anyway. A preset whose server side imports packages therefore cannot be installed from the ledger. It is marked `"mulmoclaude": { "loader": true, "presetOnly": true }`, which `yarn check:loader-imports` reads (#3275); `google` and `email` are. `plugin add` still accepts one; it then fails to load, with `Cannot find package …` in the server log.
 
-There are two supported plugin shapes. **For new plugins prefer the factory shape** — it gives the plugin a scoped `runtime` with `pubsub` / `files` / `log` / `fetch` / `notify` and lets the host enforce per-plugin namespaces. The legacy shape stays supported so existing `@gui-chat-plugin/*` packages keep working without changes.
+## How to write a Mulmo App
+
+There are two supported Mulmo App shapes. **For new Mulmo Apps prefer the factory shape** — it gives the Mulmo App a scoped `runtime` with `pubsub` / `files` / `log` / `fetch` / `notify` and lets the host enforce per-app namespaces. The legacy shape stays supported so existing `@gui-chat-plugin/*` packages keep working without changes.
 
 ### Factory shape (recommended, requires `gui-chat-protocol@^0.3`)
 
@@ -233,9 +280,9 @@ onUnmounted(() => unsub?.());
 
 > **`<script setup>` ref-unwrap gotcha**: top-level refs (including any `ComputedRef` you return from a composable like `useT()`) are **auto-unwrapped** in the template. Write `{{ t.title }}`, never `{{ t.value.title }}` — the latter compiles to `unref(t).value.title` (double unwrap = `undefined.value.title` at runtime).
 
-The `setup` function passed to `definePlugin` runs **once** at plugin load. Destructure the runtime in the closure and reference `pubsub` / `files` / etc. as bare names from inside handlers — no `context.` threading per call. The setup must NOT do real I/O (`await files.data.read(...)` etc.) at top level; only define handlers that do I/O when called.
+The `setup` function passed to `definePlugin` runs **once** at Mulmo App load. Destructure the runtime in the closure and reference `pubsub` / `files` / etc. as bare names from inside handlers — no `context.` threading per call. The setup must NOT do real I/O (`await files.data.read(...)` etc.) at top level; only define handlers that do I/O when called.
 
-The factory pattern's per-plugin scoping (closure over `pkgName`) is what makes the namespace enforcement structural rather than convention-based — the plugin literally cannot spell another plugin's pubsub channel or write into another plugin's data dir through the API.
+The factory pattern's per-app scoping (closure over `pkgName`) is what makes the namespace enforcement structural rather than convention-based — the Mulmo App literally cannot spell another Mulmo App's pubsub channel or write into another Mulmo App's data dir through the API.
 
 ### Legacy shape (`@gui-chat-plugin/weather` and friends)
 
@@ -245,55 +292,55 @@ export const TOOL_DEFINITION = { type: "function", name: "fetchWeather", descrip
 export async function fetchWeather(_context: unknown, args: { city: string }) { /* … */ }
 ```
 
-The package's `dist/index.js` is what the server dynamic-imports for `TOOL_DEFINITION`; `dist/vue.js` is what the browser dynamic-imports for the components. Both must be pre-bundled (no bare imports beyond `vue` and `gui-chat-protocol*`, which the host resolves via importmap / its own `node_modules`).
+The package's `dist/index.js` is what the server dynamic-imports for `TOOL_DEFINITION`; `dist/vue.js` is what the browser dynamic-imports for the components. Both must be pre-bundled (no bare imports beyond `vue` and `gui-chat-protocol*`, which the host resolves via importmap / its own `node_modules`). Under `npx mulmoclaude` the server runs on plain `node`, not `tsx`: `dist/index.js` must be loadable as-is, so every relative import names its file (`./x.js`, never `./x`) and a JSON import carries `with { type: "json" }`.
 
-### Reference plugin
+### Reference Mulmo App
 
-[`packages/plugins/bookmarks-plugin/`](../packages/plugins/bookmarks-plugin/) is a small (~70-line server / ~50-line View) reference plugin built on the factory shape. It exercises every API surface — pubsub publish + subscribe, `files.data` for the bookmarks JSON, `files.config` for sort prefs, locale-aware view text, Zod-discriminated args with exhaustive switch. Read this before writing your first plugin.
+[`packages/plugins/bookmarks-plugin/`](../packages/plugins/bookmarks-plugin/) is a small (~70-line server / ~50-line View) reference Mulmo App built on the factory shape. It exercises every API surface — pubsub publish + subscribe, `files.data` for the bookmarks JSON, `files.config` for sort prefs, locale-aware view text, Zod-discriminated args with exhaustive switch. Read this before writing your first Mulmo App.
 
-### OAuth-using plugins (`@mulmoclaude/spotify-plugin` pattern, #1162)
+### OAuth-using Mulmo Apps (`@mulmoclaude/spotify-plugin` pattern, #1162)
 
-A plugin that integrates with an OAuth provider (Spotify / GitHub / Apple Music / …) needs ONE host-side hook the dispatch surface alone can't provide: a stable HTTP path the provider's redirect URL can hit. The host exposes a generic endpoint:
+A Mulmo App that integrates with an OAuth provider (Spotify / GitHub / Apple Music / …) needs ONE host-side hook the dispatch surface alone can't provide: a stable HTTP path the provider's redirect URL can hit. The host exposes a generic endpoint:
 
 ```
 GET /api/plugins/runtime/oauth-callback/:alias?code=…&state=…&error=…
 ```
 
-Bearer-auth-EXEMPT (the browser comes back from the provider with no `Authorization` header). The host routes by `:alias`, looks up the plugin in the runtime registry, and forwards the query params to the plugin as a dispatch call:
+Bearer-auth-EXEMPT (the browser comes back from the provider with no `Authorization` header). The host routes by `:alias`, looks up the Mulmo App in the runtime registry, and forwards the query params to the Mulmo App as a dispatch call:
 
 ```ts
 plugin.execute({}, { kind: "oauthCallback", code, state, error });
 ```
 
-The plugin handles state validation, code-for-token exchange, and persistence. Host code stays generic — no provider-specific logic.
+The Mulmo App handles state validation, code-for-token exchange, and persistence. Host code stays generic — no provider-specific logic.
 
 #### Why an alias instead of the npm package name?
 
-Spotify's Developer Dashboard rejects redirect URIs containing percent-encoded `@` / `/` characters. Putting the npm scoped name (`@mulmoclaude/spotify-plugin`) directly in the URL path forced those encodings; even though browsers accept them, Spotify's URL validator does not. Each OAuth-using plugin therefore declares its own short, lowercase, alphanumeric alias (`^[a-z0-9][a-z0-9-]{0,30}$`). Boot-time alias collisions are logged and the second plugin's alias is dropped; its dispatch surface still works.
+Spotify's Developer Dashboard rejects redirect URIs containing percent-encoded `@` / `/` characters. Putting the npm scoped name (`@mulmoclaude/spotify-plugin`) directly in the URL path forced those encodings; even though browsers accept them, Spotify's URL validator does not. Each OAuth-using Mulmo App therefore declares its own short, lowercase, alphanumeric alias (`^[a-z0-9][a-z0-9-]{0,30}$`). Boot-time alias collisions are logged and the second Mulmo App's alias is dropped; its dispatch surface still works.
 
-#### Plugin-side recipe
+#### Mulmo App-side recipe
 
-1. **Declare the alias** as a top-level named export in the plugin's `dist/index.js` entry:
+1. **Declare the alias** as a top-level named export in the Mulmo App's `dist/index.js` entry:
    ```ts
    export const OAUTH_CALLBACK_ALIAS = "spotify";
    ```
-   The host loader picks it up regardless of factory vs legacy plugin shape.
+   The host loader picks it up regardless of factory vs legacy Mulmo App shape.
 
 2. **`connect` kind**: View calls `runtime.dispatch({ kind: "connect", redirectUri })` where the View computes
    ```ts
    const redirectUri = `${window.location.origin}/api/plugins/runtime/oauth-callback/spotify`;
    ```
-   Plugin generates PKCE `code_verifier` + a single-use `state`, stores them in-memory keyed by `state`, returns `{ data: { authorizeUrl } }`. View opens the URL.
+   Mulmo App generates PKCE `code_verifier` + a single-use `state`, stores them in-memory keyed by `state`, returns `{ data: { authorizeUrl } }`. View opens the URL.
 
-3. **`oauthCallback` kind**: invoked automatically by the host's generic endpoint. Plugin validates `state` (CSRF defence), exchanges `code + code_verifier` at the provider's token endpoint (using `runtime.fetch` with an `allowedHosts: [<provider-token-host>]` allowlist), persists tokens via `runtime.files.config`, and returns `{ html?: string; message?: string }`. The host renders `html` to the browser; if absent, it falls back to a minimal "OAuth complete" / "OAuth failed" page.
+3. **`oauthCallback` kind**: invoked automatically by the host's generic endpoint. Mulmo App validates `state` (CSRF defence), exchanges `code + code_verifier` at the provider's token endpoint (using `runtime.fetch` with an `allowedHosts: [<provider-token-host>]` allowlist), persists tokens via `runtime.files.config`, and returns `{ html?: string; message?: string }`. The host renders `html` to the browser; if absent, it falls back to a minimal "OAuth complete" / "OAuth failed" page.
 
-4. **Token refresh**: plugin's API client wraps `runtime.fetch` with a proactive-refresh-near-expiry + 401 → refresh → retry-once loop. A second 401 after refresh surfaces as `auth_expired` so the user reconnects rather than churning the token endpoint.
+4. **Token refresh**: Mulmo App's API client wraps `runtime.fetch` with a proactive-refresh-near-expiry + 401 → refresh → retry-once loop. A second 401 after refresh surfaces as `auth_expired` so the user reconnects rather than churning the token endpoint.
 
 5. **Provider-specific Client ID**: store via `runtime.files.config` (e.g. `client.json`). The View has a "Configure" form that posts to a `kind: "configure"` dispatch action. PKCE means no Client Secret — that's a Spotify-specific simplification but applies to most modern OAuth providers.
 
 #### What ends up in host code
 
-For Spotify, the answer is: **one route entry** on the runtime-plugin router (the generic OAuth callback above) plus an alias index in the runtime registry. No provider-specific config. Adding GitHub / Apple Music / … reuses the same endpoint by declaring a different `OAUTH_CALLBACK_ALIAS`.
+For Spotify, the answer is: **one route entry** on the runtime Mulmo App router (the generic OAuth callback above) plus an alias index in the runtime registry. No provider-specific config. Adding GitHub / Apple Music / … reuses the same endpoint by declaring a different `OAUTH_CALLBACK_ALIAS`.
 
 #### Reference
 
@@ -334,7 +381,7 @@ interface BrowserPluginRuntime {
 }
 ```
 
-`pubsub.publish("changed")` on the server fans to channel `plugin:<pkg>:changed`. `pubsub.subscribe("changed", h)` on the browser subscribes to the same channel. Plugin authors only ever see the short event name (`"changed"`); the platform handles the prefix.
+`pubsub.publish("changed")` on the server fans to channel `plugin:<pkg>:changed`. `pubsub.subscribe("changed", h)` on the browser subscribes to the same channel. Mulmo App authors only ever see the short event name (`"changed"`); the platform handles the prefix.
 
 ## Path conventions (platform contract)
 
@@ -342,10 +389,10 @@ interface BrowserPluginRuntime {
 >
 > 1. Replaces `\` with `/` (Windows `path.join` repair)
 > 2. Runs `path.posix.normalize` to fold `..`, `.`, repeated `/`
-> 3. Resolves against the plugin's scope root (`~/mulmoclaude/data/plugins/<sanitised-pkg>/` or `~/mulmoclaude/config/plugins/<sanitised-pkg>/`)
+> 3. Resolves against the Mulmo App's scope root (`~/mulmoclaude/data/plugins/<sanitised-pkg>/` or `~/mulmoclaude/config/plugins/<sanitised-pkg>/`)
 > 4. Rejects (`throw`) anything that escapes the scope root
 >
-> Plugin authors should never need `node:path`. The recommended ESLint preset (below) enforces that. If a plugin author misuses `node:path` on Windows anyway, the normalisation step still produces a valid POSIX path — the contract handles the mistake gracefully without compromising the traversal anchor.
+> Mulmo App authors should never need `node:path`. The recommended ESLint preset (below) enforces that. If a Mulmo App author misuses `node:path` on Windows anyway, the normalisation step still produces a valid POSIX path — the contract handles the mistake gracefully without compromising the traversal anchor.
 
 Example:
 
@@ -366,9 +413,9 @@ import vueParser from "vue-eslint-parser";
 import pluginPreset from "gui-chat-protocol/eslint-preset";
 
 export default [
-  { files: ["src/**/*.ts"],  languageOptions: { parser: tseslint.parser, parserOptions: { ecmaVersion: "latest", sourceType: "module" } } },
-  { files: ["src/**/*.vue"], languageOptions: { parser: vueParser, parserOptions: { parser: tseslint.parser, ecmaVersion: "latest", sourceType: "module" } } },
-  ...pluginPreset.map((entry) => ({ ...entry, files: ["src/**/*.{ts,vue}"] })),
+  { files: ["packages/mulmoclaude/src/**/*.ts"],  languageOptions: { parser: tseslint.parser, parserOptions: { ecmaVersion: "latest", sourceType: "module" } } },
+  { files: ["packages/mulmoclaude/src/**/*.vue"], languageOptions: { parser: vueParser, parserOptions: { parser: tseslint.parser, ecmaVersion: "latest", sourceType: "module" } } },
+  ...pluginPreset.map((entry) => ({ ...entry, files: ["packages/mulmoclaude/src/**/*.{ts,vue}"] })),
 ];
 ```
 
@@ -382,11 +429,11 @@ The preset turns these into errors:
 
 Allowed Node built-ins: `node:crypto` (`randomUUID` etc.), `node:url` (URL parsing).
 
-When you see `import { something } from "node:fs"` in plugin source — even one — that's the audit signal. The plugin is reaching around the platform; review carefully.
+When you see `import { something } from "node:fs"` in Mulmo App source — even one — that's the audit signal. The Mulmo App is reaching around the platform; review carefully.
 
 ## Action discriminator pattern (recommended)
 
-The runtime plugin dispatch route hands the LLM's `tool_use` block to your handler unchanged. The LLM can put anything in there, so handlers must validate before branching. The idiomatic pattern is a Zod discriminated union + exhaustive `switch`:
+The runtime Mulmo App dispatch route hands the LLM's `tool_use` block to your handler unchanged. The LLM can put anything in there, so handlers must validate before branching. The idiomatic pattern is a Zod discriminated union + exhaustive `switch`:
 
 ```ts
 const Args = z.discriminatedUnion("kind", [
@@ -413,5 +460,5 @@ The `default: never` line is the safety net — if you add a new `kind` to `Args
 - [`docs/manual-testing.md`](manual-testing.md) — broader manual test scenarios for the app
 - [`plans/done/feat-plugin-c2-impl.md`](../plans/done/feat-plugin-c2-impl.md) — the original C-2 rollout plan
 - [`plans/done/feat-plugin-runtime-extensions-1110.md`](../plans/done/feat-plugin-runtime-extensions-1110.md) — this PR's plan
-- Issue [#1043](https://github.com/receptron/mulmoclaude/issues/1043) — plugin SDK / dynamic install / marketplace umbrella
+- Issue [#1043](https://github.com/receptron/mulmoclaude/issues/1043) — Mulmo App SDK / dynamic install / marketplace umbrella
 - Issue [#1110](https://github.com/receptron/mulmoclaude/issues/1110) — runtime extensions spec (factory pattern, scoped pubsub, files split, ESLint preset)

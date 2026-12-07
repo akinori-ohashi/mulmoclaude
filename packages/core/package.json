@@ -1,6 +1,6 @@
 {
   "name": "@mulmoclaude/core",
-  "version": "7.3.0",
+  "version": "7.9.1",
   "description": "Shared server-side core for MulmoClaude and MulmoTerminal — the always-shipped-together subsystems consolidated behind subpath exports so the two hosts can't drift. Server-only except the browser-safe ./artifacts, ./whisper/client, ./workspace-setup/slug, ./translation/client, ./remote-view, ./remote-host and ./plugin-vue entries. All host specifics are injected.",
   "repository": {
     "type": "git",
@@ -163,6 +163,12 @@
       "require": "./dist/whisper/index.cjs",
       "default": "./dist/whisper/index.js"
     },
+    "./runtime-plugins": {
+      "types": "./dist/runtime-plugins/index.d.ts",
+      "import": "./dist/runtime-plugins/index.js",
+      "require": "./dist/runtime-plugins/index.cjs",
+      "default": "./dist/runtime-plugins/index.js"
+    },
     "./whisper/client": {
       "types": "./dist/whisper/client.d.ts",
       "import": "./dist/whisper/client.js",
@@ -230,10 +236,10 @@
     "lint": "eslint src test"
   },
   "dependencies": {
-    "@duckdb/node-api": "^2.0.0-r.1",
+    "@duckdb/node-api": "^2.0.1-r.1",
     "@gui-chat-plugin/common": "^0.1.0",
-    "@mulmoclaude/common": "^1.6.0",
-    "@mulmoclaude/markdown-utils": "^3.0.3",
+    "@mulmoclaude/common": "^1.6.1",
+    "@mulmoclaude/markdown-utils": "^3.0.5",
     "dompurify": "^3.4.18",
     "fast-xml-parser": "^5.12.1",
     "google-auth-library": "^11.3.4",
@@ -261,14 +267,14 @@
   },
   "devDependencies": {
     "@receptron/task-scheduler": "^1.0.3",
-    "@types/node": "^26.6.5",
+    "@types/node": "^26.6.11",
     "gui-chat-protocol": "^2.3.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
-    "vite": "^8.3.7",
+    "vite": "^8.4.1",
     "vite-plugin-dts": "^5.1.2",
-    "vue": "^3.5.45",
-    "vue-i18n": "^11.4.18"
+    "vue": "^3.5.47",
+    "vue-i18n": "^11.4.25"
   },
   "license": "MIT",
   "keywords": [

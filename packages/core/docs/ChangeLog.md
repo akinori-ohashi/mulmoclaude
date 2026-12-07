@@ -2,6 +2,132 @@
 
 Newest first. Each entry corresponds to a tagged release. Written in English.
 
+## @mulmoclaude/core@7.9.1 — 2026-12-03
+
+**A bundled skill that builds a plugin with the user** (#3729, PRs #3760 and #3763). `assets/skills-preset/mc-mulmoclaude-plugin-create/` asks what the tool is for, scaffolds it with `create-mulmoclaude-plugin` under the workspace's `plugins/src/`, builds, packs and installs it, and tries it — again after every change. MulmoClaude's Settings → Installed plugins → Make a plugin starts it. It landed just after 7.9.0 was published, so 7.9.0 does not contain it; this entry had been listed under 7.9.0 by mistake. Its page step says that an open page now loads a new or changed card by itself (#3773).
+
+Every workspace consumer's core range moves to `^7.9.1` with this release.
+
+📦 **npm**: [`@mulmoclaude/core@7.9.1`](https://www.npmjs.com/package/@mulmoclaude/core/v/7.9.1)
+
+## @mulmoclaude/core@7.9.0 — 2026-12-03
+
+**`plugin add` takes a GitHub URL** (#3769, PR #3770). `parseInstallSource` now reads the URL a browser shows for a repository or one of its releases: `https://github.com/<owner>/<repo>` (the latest release) and `…/releases/tag/<tag>` mean the same as `github:<owner>/<repo>` and `github:<owner>/<repo>#<tag>`. Only `https` on `github.com` / `www.github.com` is accepted, with no credentials and no port other than the https default; owner, repo and tag are checked on their own, so a percent-encoded `/` or `#` cannot move a boundary. Any other URL is refused with the shapes that are accepted, instead of "not an npm package name". The ledger still records the `github:` form.
+
+Every workspace consumer's core range moves to `^7.9.0` with this release.
+
+📦 **npm**: [`@mulmoclaude/core@7.9.0`](https://www.npmjs.com/package/@mulmoclaude/core/v/7.9.0)
+
+## @mulmoclaude/core@7.8.1 — 2026-12-03
+
+**The error-recovery help describes the sandbox image's background refresh** (#3728, PR #3745). "Sandbox CLI frozen at an old version" in `assets/helps/error-recovery.md` now says that MulmoClaude rebuilds a stale sandbox image in the background, and when it does not. This landed just after 7.8.0 was published. No code changes.
+
+Every workspace consumer's core range moves to `^7.8.1` with this release.
+
+📦 **npm**: [`@mulmoclaude/core@7.8.1`](https://www.npmjs.com/package/@mulmoclaude/core/v/7.8.1)
+
+## @mulmoclaude/core@7.8.0 — 2026-12-03
+
+**Plugin-ledger edits survive a concurrent writer** (#3703, PR #3741). `installRuntimePlugin` used to write back the ledger it read before downloading, so a plugin another writer installed or removed meanwhile was undone. Every ledger edit now holds a cross-process lock file (`plugins.json.lock`), and the install's write reads the ledger again under it; an install whose replaced entry changed since the plan fails without writing. Nothing removes another writer's lock; a writer that waits past `LEDGER_LOCK_WAIT_MS` fails, and names the lock file when its recorded pid is not running.
+
+- New exports from `./runtime-plugins`: `withLedgerLock`, `LedgerBusyError`, `ledgerLockPath`, `processIsRunning`, `LEDGER_LOCK_WAIT_MS`, `LedgerLockDeps`.
+- `assets/helps/error-recovery.md`: a section for the busy, dead-writer and changed-in-the-ledger install errors.
+- `assets/helps/spreadsheet.md`: the Available Functions list matches what `@gui-chat-plugin/spreadsheet` 5.2.0 registers (PR #3726).
+
+Every workspace consumer's core range moves to `^7.8.0` with this release.
+
+📦 **npm**: [`@mulmoclaude/core@7.8.0`](https://www.npmjs.com/package/@mulmoclaude/core/v/7.8.0)
+
+## @mulmoclaude/core@7.7.2 — 2026-12-02
+
+**The sandbox and error-recovery helps name the app's new source paths** (#3695, PR #3724). The sandbox mount table now says where the app's `server/` and `src/` live — `packages/mulmoclaude/` in a source checkout, `dist/` inside the installed `mulmoclaude` package — and two source pointers in `assets/helps/error-recovery.md` now name `packages/mulmoclaude/server/...`. No code changes.
+
+Every workspace consumer's core range moves to `^7.7.2` with this release.
+
+📦 **npm**: [`@mulmoclaude/core@7.7.2`](https://www.npmjs.com/package/@mulmoclaude/core/v/7.7.2)
+
+## @mulmoclaude/core@7.7.1 — 2026-12-02
+
+**The bug-report FAQ points at the app's new source paths** (#3695, PR #3714). The app moved into `packages/mulmoclaude`, so the `source:` lines in `assets/helps/bug-report-faq.md` that named `server/...` now name `packages/mulmoclaude/server/...`. No code changes.
+
+Every workspace consumer's core range moves to `^7.7.1` with this release.
+
+📦 **npm**: [`@mulmoclaude/core@7.7.1`](https://www.npmjs.com/package/@mulmoclaude/core/v/7.7.1)
+
+## @mulmoclaude/core@7.7.0 — 2026-12-01
+
+**The unpacked plugin cache is keyed by the package file's bytes** (#3709, PR #3710). This is for hosts that read the ledger again while running: receptron/mulmoterminal#3714 offers a newly installed plugin without a restart.
+
+- **New location.** `prepareLedgerEntry` unpacks an entry to `plugins/.cache/<name>/<version>/<sha256 of the package file>/`, not `<name>/<version>/`.
+  - Different bytes of one version unpack to a different folder, so the server entry is imported from a new `file://` URL. A same-version reinstall, two ledger paths sharing a basename, and a file replaced in place by hand are all covered.
+  - Node caches ESM by URL, so a host reloading the ledger is no longer handed the module it imported before.
+  - Browser View URLs are built by hosts from name and version, so they are unchanged by this.
+- **One read.** The package file is read once, from one non-blocking handle and bounded to 50 MiB. Those same bytes are hashed and piped to `tar`, so what is unpacked is what the key names, and a FIFO is refused at open.
+- **Atomic publish.** Unpacking goes into a unique sibling folder, which is renamed into place (`extractBytesAtomically`, `publishStaged`).
+  - Two hosts unpacking the same entry at once no longer see each other's partial tree.
+  - A complete folder already there is kept, and nothing at the destination is ever removed.
+- **Install no longer deletes the version folder** on a same-version replacement (`dropStaleCache` removed). A host may still be serving from it.
+  - Old folders, in both the old and the new layout, stay on disk, as an uninstalled plugin's already did.
+  - An existing old-layout cache is not read; the next start unpacks each entry once into its new folder.
+- **Hosts are unaffected.** They use `plugin.cachePath` as returned.
+
+Every workspace consumer's core range moves to `^7.7.0` with this release.
+
+📦 **npm**: [`@mulmoclaude/core@7.7.0`](https://www.npmjs.com/package/@mulmoclaude/core/v/7.7.0)
+
+## @mulmoclaude/core@7.6.0 — 2026-12-01
+
+**Installing a runtime plugin from a package file on disk** (#3705, PR #3706). `installRuntimePlugin` accepts a third source, `file:<absolute path>.tgz`, beside npm names and `github:` releases. It is for a plugin author's own loop (build, `npm pack`, install, try) without hand-editing `plugins.json`; receptron/mulmoterminal#3714 is the first intended caller, an agent building a plugin inside MulmoTerminal.
+
+- `parseInstallSource` reads `file:` followed by an absolute path ending in `.tgz`, normalized. A relative path is refused (core has no working directory; the host resolves it), as are a path not ending in `.tgz`, an empty path and a NUL byte. A bare path without the prefix is still parsed as an npm name and refused. A folder is not a source: packing it would run its lifecycle scripts.
+- `fetchPackage` reads the file and never the network. The file is opened once (non-blocking) and its kind and size come from that handle, so a path swapped after the check is not read; a non-regular file (a directory, a FIFO) is refused at once. The read is bounded (`readAtMost`, one chunk past the package byte limit at most) and has the download deadline (`withDeadline`); at the deadline no further read starts, and a read already stuck in the kernel keeps its handle until it returns, since Node cannot cancel it.
+- The package's own `package.json` decides its name and version, with the same inspection as npm and GitHub (no plugin code runs). The bytes are copied into `plugins/` under the content-hashed name, and the ledger's `source` is `file:<path>`; the entry does not depend on the original file.
+- The `@mulmoclaude/core/runtime-plugins` exports are unchanged; `file:` goes through the same `installRuntimePlugin` and `parseInstallSource`.
+
+npm and `github:` installs are unchanged. Workspace consumers keep `^7.5.0`: none of them uses the new source yet.
+
+📦 **npm**: [`@mulmoclaude/core@7.6.0`](https://www.npmjs.com/package/@mulmoclaude/core/v/7.6.0)
+
+## @mulmoclaude/core@7.5.0 — 2026-11-30
+
+**Installing a runtime plugin from npm or a GitHub release** (#3690, PR #3692). 7.4.0 moved the ledger and the loader into `@mulmoclaude/core/runtime-plugins`; this release adds the half that WRITES the ledger, so every host that opens the same workspace installs a plugin the same way. MulmoTerminal's CLI and Settings (receptron/mulmoterminal#3642) are the first callers; this release adds no command or screen to either app.
+
+New in the subpath (server-only, every piece of I/O injected — `fetch`, paths — so it runs without the network in tests):
+
+- `parseInstallSource(input)` — `<npm name>[@<exact version or dist-tag>]` or `github:<owner>/<repo>[#<tag>]`. An npm name must be valid for a new package under validate-npm-package-name 7.0.1, including its reserved names and Node's builtin module names; a leading `.` is refused in every segment, stricter than npm, for path safety. A version range is refused.
+- `fetchPackage(source, deps)` — npm: the packument, then the version (exact, dist-tag or `latest`), then the tarball, checked against `dist.integrity` by the strongest of sha512 / sha384 / sha256 (sha1 and a missing integrity are refused). GitHub: the release, then exactly one `*.tgz` asset (none or several is refused), checked against the asset's `sha256:` digest when GitHub records one. Registry and API bases must be https, and an optional GitHub token is sent only to the configured API origin. Every download has a deadline covering headers and body, and a size cap enforced while reading.
+- `inspectPackage(bytes, pluginsDir)` — the expanded size is bounded before anything is unpacked; the package is unpacked into a temporary folder beside `plugins/`, and refused when it holds a link leading outside itself or its server entry is missing, outside it, or not a regular file. Name and exact version are read from its `package.json`. No plugin code runs.
+- `withLedgerEntry` / `withoutLedgerEntry` / `readLedgerForWrite` / `writeLedger` — edits over the RAW parsed ledger, so a hand-written entry the parser skips is kept; one entry per name; a non-array ledger is refused rather than overwritten; the write is atomic.
+- `installRuntimePlugin(input, deps)` / `uninstallRuntimePlugin(name, paths)` — the whole flow: parse, fetch, inspect, the host's `confirm(plan)`, then the package file under npm's name plus a short hash of its bytes (never over an existing file with different bytes), the stale unpacked copy of that version removed, and the ledger written; a failed ledger write removes the new file. Uninstall removes the ledger entry and leaves the files.
+
+`LedgerEntry` gains an optional `source` (`npm:<name>@<version>` or `github:<owner>/<repo>#<tag>`). `isLedgerEntry` still requires only the four original fields, so ledgers written by older hosts read as before.
+
+The loader also gains a check: an entry whose realpath leaves its unpacked folder is skipped at load, and the extraction marker can no longer be written through a link the archive supplied.
+
+Not in this release: two installs racing on one ledger (the write is atomic; the later writer wins), and the concurrent cold-extraction race raised on #3691.
+
+Every workspace consumer's core range moves to `^7.5.0` with this release.
+
+📦 **npm**: [`@mulmoclaude/core@7.5.0`](https://www.npmjs.com/package/@mulmoclaude/core/v/7.5.0)
+
+## @mulmoclaude/core@7.4.0 — 2026-11-30
+
+**New subpath: `@mulmoclaude/core/runtime-plugins`** (#3690, PR #3691). The runtime-plugin ledger and loader that MulmoClaude kept in its host now live in core, so every host that opens the same workspace — MulmoTerminal is the second (receptron/mulmoterminal#3642) — reads `plugins/plugins.json`, extracts each plugin's tgz and loads it with the same code. A plugin installed through one app then loads the same way in the other.
+
+The subpath is server-only and exports:
+
+- `parseLedger(raw)`, `isLedgerEntry`, `LedgerEntry` — the entries of a parsed ledger that count; a non-array reads as empty.
+- `toPackageJson`, `resolveEntrySpecifier` — the fields the loader reads from a plugin's `package.json`, and its entry point across the four legal `exports` forms plus `module` / `main`.
+- `extractTgz`, `isCacheValid`, `EXTRACT_MARKER` — extraction into the version-keyed cache slot, with a completion marker so a partial extract is redone.
+- `prepareLedgerEntry(entry, roots, log)` — both of an entry's paths anchored inside their roots before any disk probe, the tgz present, and extracted unless a complete extract is already there.
+- `loadPluginFromCacheDir(name, version, cachePath, { runtimeFor, log })`, `resolveExecute`, `ensureInsideBase`, `RuntimePlugin` — loading the `TOOL_DEFINITION` and handler of a factory or legacy plugin.
+
+The host injects what is its own: the logger, and the runtime a factory plugin is built with. The code moved verbatim from MulmoClaude's `server/plugins/runtime-loader.ts` and `server/utils/files/plugins-io.ts`, and MulmoClaude now uses it; behaviour there is unchanged, which was checked by running the old code beside the new over generated ledgers, `package.json` files and plugin modules.
+
+Every workspace consumer's core range moves to `^7.4.0` with this release.
+
+📦 **npm**: [`@mulmoclaude/core@7.4.0`](https://www.npmjs.com/package/@mulmoclaude/core/v/7.4.0)
+
 ## @mulmoclaude/core@4.5.0 — 2026-08-30
 
 Three new modules ship here, and the collection plugin and the host both depend on them — this release has to land before either.

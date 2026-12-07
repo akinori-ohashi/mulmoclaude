@@ -1,6 +1,6 @@
 {
   "name": "@mulmobridge/relay",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "Cloudflare Workers relay for MulmoBridge — receives webhooks, queues messages, forwards via WebSocket to MulmoClaude",
   "type": "module",
   "main": "dist/index.js",
@@ -24,9 +24,9 @@
     "lint": "eslint src test"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261117.1",
+    "@cloudflare/workers-types": "^5.20261203.1",
     "typescript": "^6.0.3",
-    "wrangler": "^4.159.0"
+    "wrangler": "^4.171.0"
   },
   "engines": {
     "node": ">=20"
@@ -34,7 +34,7 @@
   "license": "MIT",
   "dependencies": {
     "@mulmobridge/client": "^1.5.1",
-    "@mulmoclaude/common": "^1.6.0"
+    "@mulmoclaude/common": "^1.6.1"
   },
   "homepage": "https://github.com/receptron/mulmoclaude/tree/main/packages/relay#readme",
   "repository": {

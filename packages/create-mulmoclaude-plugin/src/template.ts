@@ -57,22 +57,27 @@ const PACKAGE_JSON = `{
     "dev": "vite build --watch"
   },
   "peerDependencies": {
-    "gui-chat-protocol": "^1.2.0",
+    "gui-chat-protocol": "^2.3.0",
     "vue": "^3.5.0",
     "zod": "^4.3.6"
   },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    }
+  },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^6.0.6",
+    "@vitejs/plugin-vue": "^6.1.1",
     "eslint": "^9.0.0",
-    "gui-chat-protocol": "^1.2.0",
+    "gui-chat-protocol": "^2.3.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.0.0",
-    "vite": "^8.0.10",
-    "vite-plugin-dts": "^5.0.0",
-    "vue": "^3.5.34",
+    "vite": "^8.4.1",
+    "vite-plugin-dts": "^5.1.2",
+    "vue": "^3.5.47",
     "vue-eslint-parser": "^10.0.0",
-    "vue-tsc": "^3.3.9",
-    "zod": "^4.4.3"
+    "vue-tsc": "^3.3.14",
+    "zod": "^4.6.7"
   },
   "license": "MIT"
 }
@@ -107,7 +112,7 @@ import dts from "vite-plugin-dts";
 //
 // - dist/index.js (server) — self-contained. The mulmoclaude
 //   runtime loader extracts the package into
-//   ~/mulmoclaude/plugins/.cache/<pkg>/<ver>/ and dynamic-imports
+//   ~/mulmoclaude/plugins/.cache/<pkg>/<ver>/<content key>/ and dynamic-imports
 //   it. There's no node_modules underneath, so any bare import left
 //   external would fail to resolve at load time. Inline
 //   gui-chat-protocol (just the identity definePlugin function) and
@@ -196,6 +201,74 @@ dist/
 .DS_Store
 `;
 
+// A host installs `github:<owner>/<repo>#<tag>` from the release's ONE .tgz asset
+// (@mulmoclaude/core's resolveGithubAsset refuses none or several), so the workflow attaches
+// exactly the file `npm pack` makes. npm publishing stays manual: no token lives in the repo.
+const RELEASE_WORKFLOW = `name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.x
+      # Built from the committed lockfile, never re-resolved: without one, \`--frozen-lockfile\`
+      # resolves afresh and the release holds whatever versions resolved that day.
+      - name: Install from the lockfile
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          elif [ -f yarn.lock ]; then
+            yarn install --frozen-lockfile
+          else
+            echo "commit yarn.lock (or package-lock.json): the release is built from the lockfile" >&2
+            exit 1
+          fi
+      - run: npm run build
+      # The release names the tag, the package names its version; a user installing the tag
+      # should get the version it says.
+      - name: Check the tag matches package.json
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME does not match package.json version $version" >&2
+            exit 1
+          fi
+      - name: Attach the package to the release
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          tgz="$(npm pack --silent)"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            # A host installs from the release's ONE .tgz, so another one already there would
+            # make the release uninstallable. Re-running for the same file replaces it.
+            # Listed on its own line so a failed listing stops the step (bash -e) rather than
+            # reading as "no other assets"; only grep's "no match" is tolerated.
+            tgzs="$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name | select(endswith(".tgz"))')"
+            others="$(printf '%s\\n' "$tgzs" | grep -vxF "$tgz" || true)"
+            if [ -n "$others" ]; then
+              echo "release $GITHUB_REF_NAME already holds another .tgz ($others); delete it, then re-run" >&2
+              exit 1
+            fi
+            gh release upload "$GITHUB_REF_NAME" "$tgz" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$tgz" --title "$GITHUB_REF_NAME" --generate-notes
+          fi
+`;
+
 const SHIMS_VUE = `// Vite/Vue plugin SFC shim — tells \`tsc --noEmit\` that \`.vue\`
 // imports resolve to a Vue Component. The actual SFC parsing happens
 // at build time via @vitejs/plugin-vue.
@@ -259,6 +332,10 @@ const Args = z.discriminatedUnion("kind", [
 const COUNTER_FILE = "counter.json";
 const DEFAULT: Counter = { value: 0 };
 
+// \`message\` is what the agent is told; \`data\` is what the card draws — a result without
+// \`data\` draws no card at all.
+const answer = (counter: Counter) => ({ message: \`The counter is \${counter.value}.\`, data: { counter } });
+
 export default definePlugin(({ pubsub, files, log }) => {
   // Serialise read-modify-write so two parallel \`increment\` calls
   // don't both read the same snapshot and silently drop one update.
@@ -287,17 +364,17 @@ export default definePlugin(({ pubsub, files, log }) => {
             const next: Counter = { value: current.value + (args.by ?? 1) };
             await write(next);
             log.info("counter incremented", { from: current.value, to: next.value });
-            return { ok: true, counter: next };
+            return answer(next);
           });
         }
         case "reset": {
           return withWriteLock(async () => {
             await write(DEFAULT);
-            return { ok: true, counter: DEFAULT };
+            return answer(DEFAULT);
           });
         }
         case "get": {
-          return { ok: true, counter: await read() };
+          return answer(await read());
         }
         default: {
           const exhaustive: never = args;
@@ -324,19 +401,20 @@ export const plugin = {
 const VIEW_VUE = `<script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
 import { useRuntime } from "gui-chat-protocol/vue";
+import { z } from "zod";
 import { useT } from "./lang";
 
-interface Counter {
-  value: number;
-}
+const Counter = z.object({ value: z.number() });
+type Counter = z.infer<typeof Counter>;
 
-interface DispatchResult {
-  ok?: boolean;
-  counter?: Counter;
-}
+// The tool's answer: the host hands it to the View as \`selectedResult\`, and \`dispatch\`
+// returns it too. \`dispatch\` hands back \`unknown\`, so the reader parses it.
+const CounterResult = z.object({ data: z.object({ counter: Counter.optional() }).optional() });
+type CounterResult = z.infer<typeof CounterResult>;
+const readCounterResult = (raw: unknown): CounterResult => CounterResult.parse(raw);
 
 export interface Props {
-  selectedResult: { counter?: Counter };
+  selectedResult: CounterResult;
 }
 const props = defineProps<Props>();
 
@@ -345,13 +423,13 @@ const t = useT();
 
 // Seed from the latest tool result so the first paint matches what
 // the LLM call returned, even before the refetch fires.
-const counter = ref<Counter>(props.selectedResult.counter ?? { value: 0 });
+const counter = ref<Counter>(props.selectedResult.data?.counter ?? { value: 0 });
 const busy = ref(false);
 
 async function refetch(): Promise<void> {
   try {
-    const result = await dispatch<DispatchResult>({ kind: "get" });
-    if (result?.ok && result.counter) counter.value = result.counter;
+    const result = await dispatch({ kind: "get" }, readCounterResult);
+    if (result?.data?.counter) counter.value = result.data.counter;
   } catch (err) {
     log.warn("refetch failed", { error: String(err) });
   }
@@ -361,8 +439,8 @@ async function increment(): Promise<void> {
   if (busy.value) return;
   busy.value = true;
   try {
-    const result = await dispatch<DispatchResult>({ kind: "increment", by: 1 });
-    if (result?.ok && result.counter) counter.value = result.counter;
+    const result = await dispatch({ kind: "increment", by: 1 }, readCounterResult);
+    if (result?.data?.counter) counter.value = result.data.counter;
   } catch (err) {
     log.warn("increment failed", { error: String(err) });
   } finally {
@@ -374,8 +452,8 @@ async function reset(): Promise<void> {
   if (busy.value) return;
   busy.value = true;
   try {
-    const result = await dispatch<DispatchResult>({ kind: "reset" });
-    if (result?.ok && result.counter) counter.value = result.counter;
+    const result = await dispatch({ kind: "reset" }, readCounterResult);
+    if (result?.data?.counter) counter.value = result.data.counter;
   } catch (err) {
     log.warn("reset failed", { error: String(err) });
   } finally {
@@ -494,40 +572,65 @@ yarn build
 
 ## Develop against MulmoClaude
 
-For now the smoothest local-development path is \`yarn link\`:
+Run these in two terminals, from this directory:
 
 \`\`\`bash
-# In this plugin directory:
-yarn link
-
-# In the mulmoclaude monorepo:
-yarn link ${PLUGIN_NAME_PLACEHOLDER}
-
-# Add the plugin to mulmoclaude's preset list (server/plugins/preset-list.ts)
-# or install it via the runtime install UI.
-
-yarn dev   # mulmoclaude
+yarn dev                      # vite build --watch: rebuilds dist/ on every save
+mulmoclaude --dev-plugin .    # loads this plugin straight from dist/
 \`\`\`
 
-A first-class "install from local path" workflow is being tracked at
-[receptron/mulmoclaude#1159](https://github.com/receptron/mulmoclaude/issues/1159) PR2 / PR3.
+The plugin is listed under its \`package.json\` name with version
+\`dev\`. Browser-side edits (\`View.vue\`, styles, \`lang/\`) reload
+by themselves; a change to \`src/index.ts\` needs mulmoclaude restarted,
+and its log says so.
 
-When you edit plugin source you need to rebuild
-(\`yarn build\` or \`yarn dev\` — \`vite build --watch\`) and ask
-mulmoclaude to reload the plugin (restart server is the current
-fallback).
+## What a tool call returns
+
+The handler answers \`{ message, data }\`. \`message\` is what the agent
+is told. \`data\` is what the card draws, handed to the View as
+\`selectedResult.data\` — a result without \`data\` draws no card at all.
 
 ## Publish
 
-When the plugin is ready:
+Either, or both:
+
+- **npm** — \`npm publish --access public\`. A scoped name (\`@you/…\`)
+  needs \`--access public\` to be installable by others.
+- **GitHub release** — from a GitHub repository holding this folder
+  (\`git init\`, a first commit, and \`git remote add origin <url>\` if it
+  is not one yet): bump \`version\` in \`package.json\`, commit, then push a
+  tag of the same version:
+
+  \`\`\`bash
+  git tag v0.1.0
+  git push origin v0.1.0
+  \`\`\`
+
+  \`.github/workflows/release.yml\` builds the plugin, runs \`npm pack\` and
+  attaches that one \`.tgz\` to the tag's release — the file a host
+  installs from. It refuses a tag that does not match \`package.json\`'s
+  version, and a release that already holds a different \`.tgz\`.
+  Commit your lockfile (\`yarn.lock\`, or \`package-lock.json\`): the
+  workflow installs from it and stops when there is none.
+
+## Install
+
+The plugin is installed into the workspace's plugin ledger
+(\`plugins/plugins.json\`), which MulmoClaude and MulmoTerminal share:
 
 \`\`\`bash
-npm publish
+mulmoterminal plugin add ${PLUGIN_NAME_PLACEHOLDER}    # from npm
+mulmoterminal plugin add github:<owner>/<repo>#v0.1.0    # from a GitHub release
 \`\`\`
+
+or from MulmoTerminal's Settings → Installed plugins. MulmoClaude has
+no install command yet; its manual steps are in
+[docs/plugin-runtime.md](https://github.com/receptron/mulmoclaude/blob/main/docs/plugin-runtime.md).
+Either app loads the plugin at its next start.
 
 ## Plugin runtime API
 
-This plugin uses the \`gui-chat-protocol\` v1.2 runtime API:
+This plugin uses the \`gui-chat-protocol\` v2 runtime API:
 
 - \`definePlugin(({ pubsub, files, log }) => ({ TOOL_DEFINITION, [toolName]: handler }))\` —
   factory that receives the runtime itself, so handlers close over the
@@ -545,7 +648,8 @@ This plugin uses the \`gui-chat-protocol\` v1.2 runtime API:
   file.
 - Browser side: \`useRuntime()\` (from \`gui-chat-protocol/vue\`)
   exposes \`pubsub\`, \`dispatch\` (calls back into the server
-  handler), \`locale\`, \`openUrl\`, and \`log\`.
+  handler; pass a reader such as \`(raw) => Schema.parse(raw)\` to get a
+  typed result), \`locale\`, \`openUrl\`, and \`log\`.
 
 The eslint preset (\`gui-chat-protocol/eslint-preset\`) bans direct
 \`node:fs\` / \`node:path\` / \`console\` / \`fetch\` calls — every
@@ -577,6 +681,7 @@ export const TEMPLATE_FILES: TemplateFile[] = [
   { path: "vite.config.ts", content: VITE_CONFIG },
   { path: "eslint.config.mjs", content: ESLINT_CONFIG },
   { path: ".gitignore", content: GITIGNORE },
+  { path: ".github/workflows/release.yml", content: RELEASE_WORKFLOW },
   { path: "README.md", content: README },
   { path: "src/index.ts", content: INDEX_TS },
   { path: "src/definition.ts", content: DEFINITION_TS },

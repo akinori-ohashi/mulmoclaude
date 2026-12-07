@@ -1,7 +1,11 @@
 {
   "name": "@mulmoclaude/email-plugin",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "Generic IMAP/SMTP email runtime plugin for MulmoClaude. Gmail-default provider presets; works with any IMAP/SMTP server (Fastmail / iCloud / Outlook / …). Uses App Password auth (no OAuth in v1).",
+  "mulmoclaude": {
+    "loader": true,
+    "presetOnly": true
+  },
   "type": "module",
   "main": "./dist/index.js",
   "exports": {
@@ -22,24 +26,29 @@
     "lint": "eslint src test"
   },
   "peerDependencies": {
-    "gui-chat-protocol": "^2.1.0",
+    "gui-chat-protocol": "^2.3.0",
     "zod": "^4.3.6"
+  },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/mailparser": "^3.9.0",
-    "@types/node": "^26.6.5",
-    "gui-chat-protocol": "^2.1.0",
+    "@types/node": "^26.6.11",
+    "gui-chat-protocol": "^2.3.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
-    "vite": "^8.3.7",
+    "vite": "^8.4.1",
     "vite-plugin-dts": "^5.1.2",
     "zod": "^4.6.7"
   },
   "license": "MIT",
   "dependencies": {
     "imapflow": "^2.11.0",
-    "mailparser": "^3.14.2",
-    "nodemailer": "^10.4.0"
+    "mailparser": "^3.15.2",
+    "nodemailer": "^10.6.3"
   },
   "homepage": "https://github.com/receptron/mulmoclaude/tree/main/packages/plugins/email-plugin#readme",
   "repository": {

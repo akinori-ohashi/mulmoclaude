@@ -1,6 +1,6 @@
 {
   "name": "@mulmobridge/mastodon",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Mastodon bridge for MulmoBridge — connect Mastodon DMs / mentions to MulmoClaude",
   "type": "module",
   "main": "./dist/index.js",
@@ -24,12 +24,12 @@
   "dependencies": {
     "@mulmobridge/client": "^1.5.1",
     "@mulmobridge/protocol": "^1.1.0",
-    "@mulmoclaude/common": "^1.6.0",
+    "@mulmoclaude/common": "^1.6.1",
     "dotenv": "^18.0.10",
-    "ws": "^8.22.2"
+    "ws": "^8.23.1"
   },
   "devDependencies": {
-    "@types/node": "^26.6.5",
+    "@types/node": "^26.6.11",
     "@types/ws": "^8.18.2",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3"

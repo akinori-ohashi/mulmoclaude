@@ -1,7 +1,10 @@
 {
   "name": "@mulmoclaude/spotify-plugin",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "Read-only Spotify integration for MulmoClaude — Liked Songs / playlists / recently played, OAuth via PKCE. Built as a runtime plugin (issue #1162).",
+  "mulmoclaude": {
+    "loader": true
+  },
   "type": "module",
   "main": "./dist/index.js",
   "exports": {
@@ -28,19 +31,27 @@
     "lint": "eslint src"
   },
   "peerDependencies": {
-    "@mulmoclaude/common": "^1.6.0",
+    "@mulmoclaude/common": "^1.6.1",
     "gui-chat-protocol": "^2.3.0",
     "vue": "^3.5.0",
     "zod": "^4.3.6"
   },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    },
+    "@mulmoclaude/common": {
+      "optional": true
+    }
+  },
   "devDependencies": {
-    "@mulmoclaude/common": "^1.6.0",
-    "@vitejs/plugin-vue": "^6.0.11",
+    "@mulmoclaude/common": "^1.6.1",
+    "@vitejs/plugin-vue": "^6.1.1",
     "gui-chat-protocol": "^2.3.0",
     "typescript": "^6.0.3",
-    "vite": "^8.3.7",
+    "vite": "^8.4.1",
     "vite-plugin-dts": "^5.1.2",
-    "vue": "^3.5.45",
+    "vue": "^3.5.47",
     "vue-tsc": "^3.3.14",
     "zod": "^4.6.7"
   },

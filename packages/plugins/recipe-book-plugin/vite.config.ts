@@ -1,11 +1,12 @@
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import dts from "vite-plugin-dts";
+import { noBundledPeers } from "../../../scripts/lib/noBundledPeers.ts";
 
 // Two bundles, two externals strategies (#1110 / mirror of bookmarks-plugin):
 //
 // - `dist/index.js` (server) — self-contained. The runtime loader
-//   extracts the tarball into `~/mulmoclaude/plugins/.cache/<pkg>/<ver>/`
+//   extracts the tarball into `~/mulmoclaude/plugins/.cache/<pkg>/<ver>/<content key>/`
 //   and dynamic-imports it. There's no node_modules underneath, so any
 //   bare import that's left as `external` will fail to resolve at load
 //   time. Inline `gui-chat-protocol` (just the identity `definePlugin`
@@ -27,6 +28,7 @@ export default defineConfig({
   // aligns with the package.json exports. Meanwhile, `compilerOptions.rootDir: "../.."`
   // ensures the correct absolute root mapping is maintained for high-fidelity type generation.
   plugins: [
+    noBundledPeers({ bundled: ["gui-chat-protocol/dist/index.js"] }),
     vue(),
     dts({
       include: ["src/**/*.{ts,vue}"],

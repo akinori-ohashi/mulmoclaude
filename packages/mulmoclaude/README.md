@@ -13,7 +13,7 @@ claude              # one-time OAuth — completes the CLI setup
 npx mulmoclaude@latest
 ```
 
-Your browser opens to `http://localhost:3001`. That's it.
+Your browser opens to `http://localhost:3001`. That's it. A fresh workspace opens with a welcome that lists the roles, shows what is not set up yet, and can add sample data to try; the **?** in the top bar brings it back and opens the help pages.
 
 > Closing the terminal stops the server. Run inside `tmux` / `screen` (macOS / Linux) or a Task Scheduler task (Windows) to keep it up.
 
@@ -81,7 +81,7 @@ The launcher writes `~/Library/Logs/MulmoClaude/launcher.log`. The bundle carrie
 
 ## How it works
 
-The npm package ships with the pre-built client (Vite) and the server source — TypeScript, executed directly via `tsx`. No cloning, no build step for end users: `npx` downloads the package and starts the Express server.
+The npm package ships with the pre-built client (Vite) and the server compiled to JavaScript, started with plain `node`. No cloning, no build step for end users: `npx` downloads the package and starts the Express server.
 
 Open the web UI on the same machine (`localhost`). The page hands the browser its API token only on a direct local load, so it does not work through a tunnel or reverse proxy (ngrok, cloudflared, …); use the remote host for a phone.
 
@@ -164,7 +164,7 @@ lists them with when each was last used, and revokes one without a terminal.
 
 ## Roles, skills, and collections
 
-- **Roles** (sidebar selector): General, Simple (a much smaller prompt for light conversation), Office, Guide & Planner, Artist, Tutor, Storyteller, Settings. Each one biases Claude toward a workflow and surfaces its sample prompts. With `TYPESAFE_API_KEY` set, Tutor can quiz you with a [KenteiScript](https://www.npmjs.com/package/kenteiscript) test you answer in your own words, graded on the server.
+- **Roles** (sidebar selector): General, Simple (a much smaller prompt for light conversation), Office, Guide & Planner, Artist, Tutor, Storyteller, Settings. Each one biases Claude toward a workflow and surfaces its sample prompts; point at a role to see what it is for. With `TYPESAFE_API_KEY` set, Tutor can quiz you with a [KenteiScript](https://www.npmjs.com/package/kenteiscript) test you answer in your own words, graded on the server.
 - **Skills** (`~/.claude/skills/<name>/SKILL.md`): personal skills shared across every project, plus project skills under `<workspace>/.claude/skills/`. Bundled "preset" skills (`mc-*`) re-seed on each boot. If installed Claude Code plugins carry so many skills that every request gets heavy, **Settings → Model** shows the count from the last turn and can stop loading `~/.claude` skills and plugins (the workspace's own keep working).
 - **Collections**: schema-driven data apps. Author your own (`data/skills/<slug>/schema.json` declares the model + UI), or use the Discover tab on `/collections` to import community collections from the official registry — or your own org / community registry by dropping `config/collections-registries.json` in the workspace. The Map tab draws the ontology graph across your collections, so you can see how their records reference each other, and the view header has a pulldown to jump straight to a related collection. A custom HTML view can put buttons on your records; give its `views[]` entry `"allowSendChat": true` and a press starts the work instead of leaving the prompt in the composer for you to send.
 
@@ -181,9 +181,25 @@ lists them with when each was last used, and revokes one without a terminal.
 - **Google (Calendar / Tasks / Drive)** — link your Google account in Settings → Plugins → Google and consent in the browser; no Google Cloud setup needed. The agent then gets a `google` tool covering the full round trip — list, create, edit and delete calendar events and tasks (including putting a completed task back on the list), plus the Drive files it creates — and the phone remote can trigger the same commands. Events can be timed or **all-day**: ask for a whole day and you get one, rather than a midnight appointment.
 - **Google Calendar ↔ collection sync** — a collection can mirror one of your calendars and keep itself current: the first sync starts as soon as you ask for the collection, an hourly pass follows, and a Sync button forces one. It calls the Calendar API directly rather than routing the events through the agent, so keeping it fresh costs no tokens. A **Push to Google** button beside it sends the other way, creating events for records you added and updating ones you edited — it skips anything edited on both sides rather than picking a winner. It does not delete unless you ask it to: a collection can opt in so that removing a record removes the event, and even then it refuses any event with attendees rather than withdrawing it from their calendars. Ask for **two-way sync** and the collection pushes on the same schedule it pulls on, as one cycle, so there is no button to forget; a record the push could not send is then left alone by the pull instead of being overwritten. Without it the pull is automatic and the push is a button, so push before you sync — a pull overwrites a locally edited record as soon as Google reports a change to that event. A record you add can be an **all-day** event: tick **All day** in the record form, or write just the date (`2026-09-28`) in its start and end. Event **notes and location** travel in both directions alongside the title, times and colour, and the mirror can also carry read-only details — your own RSVP, the meeting link, and which recurring series an occurrence came from. **The refresh token stays on your machine** (`~/.config/mulmo/`) — the sign-in service applies the OAuth client secret Google requires and keeps nothing. Prefer your own OAuth client? Drop a _desktop-app_ client JSON in `~/.secrets/` and the whole flow stays local (see [`docs/remote-host.md`](https://github.com/receptron/mulmoclaude/blob/main/docs/remote-host.md)).
 
+## Plugins
+
+Install a [`gui-chat-protocol`](https://www.npmjs.com/package/gui-chat-protocol) plugin into your workspace. A running MulmoClaude picks it up a moment later and offers it from your next message, in every role, and open pages show its card without a reload:
+
+```bash
+npx mulmoclaude plugin add @gui-chat-plugin/weather     # an npm package
+npx mulmoclaude plugin add github:owner/repo#v1.0.0     # a GitHub release's .tgz
+npx mulmoclaude plugin add ./my-plugin-0.1.0.tgz        # a package file from `npm pack`
+npx mulmoclaude plugin list
+npx mulmoclaude plugin remove @gui-chat-plugin/weather
+```
+
+It shows what it is about to install and asks first (`--yes` skips the question). **Settings → Installed plugins** does the same from the browser (npm and GitHub sources). MulmoTerminal on the same workspace reads the same list.
+
+To build your own, **Settings → Installed plugins → Make a plugin** starts a skill that designs, scaffolds, builds and installs one with the agent, under the workspace's `plugins/src/`.
+
 ## Plugin authoring (`--dev-plugin`)
 
-`--dev-plugin <path>` is the runtime-plugin author's dev loop. Pair with `yarn dev` in the plugin directory (vite watch): edits → vite rebuilds `dist/` → the browser auto-reloads via a debounced watcher on the plugin's `dist/`. The plugin's `package.json#name` + `dist/index.js` must already be present; the launcher refuses to start on missing files or on a name collision with an already-installed plugin.
+`--dev-plugin <path>` is the runtime-plugin author's dev loop. A plugin path inside the workspace is refused unless the sandbox is off (`--disable-sandbox`), since the sandbox can write the workspace and the server runs the plugin's code. Pair with `yarn dev` in the plugin directory (vite watch): edits → vite rebuilds `dist/` → the browser auto-reloads via a debounced watcher on the plugin's `dist/`. The plugin's `package.json#name` + `dist/index.js` must already be present; the launcher refuses to start on missing files or on a name collision with an already-installed plugin.
 
 Server-side `definePlugin` factory edits still require a launcher restart (Node ESM has no cache invalidation API); the launcher log explicitly says so when `dist/index.js` changes.
 

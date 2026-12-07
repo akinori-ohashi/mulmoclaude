@@ -150,11 +150,11 @@ export async function collectBareImports(dir) {
 //
 // Options:
 //   root:            repo root (defaults to cwd)
-//   serverDir:       where to walk for imports (defaults to `<root>/server`)
+//   serverDir:       where to walk for imports (defaults to `<root>/packages/mulmoclaude/server`)
 //   packageJsonPath: where the dependency allowlist lives
 //                    (defaults to `<root>/packages/mulmoclaude/package.json`)
 export async function auditServerDeps({ root = process.cwd(), serverDir, packageJsonPath } = {}) {
-  const resolvedServer = serverDir ?? path.join(root, "server");
+  const resolvedServer = serverDir ?? path.join(root, "packages", "mulmoclaude", "server");
   const resolvedPkg = packageJsonPath ?? path.join(root, "packages", "mulmoclaude", "package.json");
   const pkgRaw = await readFile(resolvedPkg, "utf8");
   const pkg = JSON.parse(pkgRaw);
@@ -182,8 +182,8 @@ export async function main() {
   console.error("[mulmoclaude:deps] MISSING from packages/mulmoclaude/package.json:");
   for (const name of missing) console.error(`  - ${name}`);
   console.error("");
-  console.error("Add each to packages/mulmoclaude/package.json#dependencies, using the");
-  console.error("version from the root package.json when present. See");
+  console.error("Add each to packages/mulmoclaude/package.json#dependencies with");
+  console.error("`yarn workspace mulmoclaude add <pkg>@<range>`. See");
   console.error(".claude/skills/publish-mulmoclaude/SKILL.md §1 for the fix-up flow.");
   return 1;
 }
