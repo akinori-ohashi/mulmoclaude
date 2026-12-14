@@ -8,7 +8,100 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions use [Se
 
 ## [Unreleased]
 
-Ships `@mulmoclaude/accounting-plugin@6.1.1`, `@mulmoclaude/chart-plugin@6.0.3`, `@mulmoclaude/collection-plugin@7.3.1`, `@mulmoclaude/common@1.6.1`, `@mulmoclaude/core@7.9.1`, `@mulmoclaude/form-plugin@2.3.0`, `@mulmoclaude/google-plugin@6.0.3`, `@mulmoclaude/html-plugin@7.1.1`, `@mulmoclaude/markdown-plugin@7.1.1`, `@mulmoclaude/markdown-utils@3.0.5`, `@mulmoclaude/mulmoscript-plugin@8.0.1`, `@mulmoclaude/spotify-plugin@2.0.5`, `@mulmoclaude/x-plugin@1.0.6`.
+## [2.20.5] - 2026-12-12
+
+**The launcher picks up mulmocast 2.28.0: the `hollywood_presentation` template, a configurable headless-browser timeout, and escaping fixes in PDF / markdown output.**
+
+Ships `@mulmoclaude/accounting-plugin@6.1.1`, `@mulmoclaude/chart-plugin@6.0.3`, `@mulmoclaude/collection-plugin@7.3.1`, `@mulmoclaude/common@1.6.1`, `@mulmoclaude/core@7.10.0`, `@mulmoclaude/form-plugin@2.3.0`, `@mulmoclaude/google-plugin@6.0.3`, `@mulmoclaude/html-plugin@7.1.1`, `@mulmoclaude/markdown-plugin@8.0.2`, `@mulmoclaude/markdown-utils@3.0.5`, `@mulmoclaude/mulmoscript-plugin@8.0.1`, `@mulmoclaude/spotify-plugin@2.0.5`, `@mulmoclaude/x-plugin@1.0.6`.
+
+### Changed
+
+#### mulmocast 2.28.0 (#3827)
+
+`mulmocast` moves to `^2.28.0` (receptron/mulmocast-cli 2.28.0): a `hollywood_presentation` template with JingleScript sound design (#1686), `MULMO_PUPPETEER_PROTOCOL_TIMEOUT_MS` plus a retry when a screenshot times out (#1687), and HTML escaping of the PDF image `src`, `lang` and `title` and safe markdown image links (#1688).
+
+## [2.20.4] - 2026-12-12
+
+**The launcher picks up mulmocast 2.27.1 (dependency updates, including JingleScript 1.8).**
+
+Ships `@mulmoclaude/accounting-plugin@6.1.1`, `@mulmoclaude/chart-plugin@6.0.3`, `@mulmoclaude/collection-plugin@7.3.1`, `@mulmoclaude/common@1.6.1`, `@mulmoclaude/core@7.10.0`, `@mulmoclaude/form-plugin@2.3.0`, `@mulmoclaude/google-plugin@6.0.3`, `@mulmoclaude/html-plugin@7.1.1`, `@mulmoclaude/markdown-plugin@8.0.2`, `@mulmoclaude/markdown-utils@3.0.5`, `@mulmoclaude/mulmoscript-plugin@8.0.1`, `@mulmoclaude/spotify-plugin@2.0.5`, `@mulmoclaude/x-plugin@1.0.6`.
+
+### Changed
+
+#### mulmocast 2.27.1 (#3825)
+
+`mulmocast` moves to `^2.27.1`, a dependency-only release: `jinglescript` ^1.8.0, `@inquirer` 6, `@google/genai` ^3.9.0, `puppeteer` ^26.1.0 and other minor/patch updates (receptron/mulmocast-cli#1684).
+
+## [2.20.3] - 2026-12-11
+
+**Recurring records can repeat on a weekday of the month, such as the first and third Friday.**
+
+Ships `@mulmoclaude/accounting-plugin@6.1.1`, `@mulmoclaude/chart-plugin@6.0.3`, `@mulmoclaude/collection-plugin@7.3.1`, `@mulmoclaude/common@1.6.1`, `@mulmoclaude/core@7.10.0`, `@mulmoclaude/form-plugin@2.3.0`, `@mulmoclaude/google-plugin@6.0.3`, `@mulmoclaude/html-plugin@7.1.1`, `@mulmoclaude/markdown-plugin@8.0.2`, `@mulmoclaude/markdown-utils@3.0.5`, `@mulmoclaude/mulmoscript-plugin@8.0.1`, `@mulmoclaude/spotify-plugin@2.0.5`, `@mulmoclaude/x-plugin@1.0.6`.
+
+### Added
+
+#### Repeat a collection record on a weekday of the month (#3819)
+
+A recurring record can now repeat on "the first and third Friday" or "the last Friday": `spawn.every` takes `weekOfMonth` (`[1, 3]`, `[-1]`) and an optional `weekday`, taken from the record's date when omitted. Unlike "every two weeks", it does not drift a week when a month has five of that weekday; a month without the requested week is skipped.
+Ships in `@mulmoclaude/core@7.10.0` (#3823).
+
+### Fixed
+
+#### Wiki page history checks containment before touching the disk (#3821, #3822)
+
+The history directory for a wiki page's snapshots is now rebuilt from the path already checked to stay inside the
+workspace, so nothing on disk is read before that check. A page slug that climbs out of the workspace is refused
+when snapshots are written, listed, read or pruned. Found by code scanning.
+
+### Changed
+
+#### Dependency updates (#3820)
+
+Development tooling to the latest minor and runtime dependencies to the latest patch.
+
+## [2.20.2] - 2026-12-11
+
+**The presentDocument card's save tracking is now covered by unit tests; nothing changes for users.**
+
+Ships `@mulmoclaude/accounting-plugin@6.1.1`, `@mulmoclaude/chart-plugin@6.0.3`, `@mulmoclaude/collection-plugin@7.3.1`, `@mulmoclaude/common@1.6.1`, `@mulmoclaude/core@7.9.1`, `@mulmoclaude/form-plugin@2.3.0`, `@mulmoclaude/google-plugin@6.0.3`, `@mulmoclaude/html-plugin@7.1.1`, `@mulmoclaude/markdown-plugin@8.0.2`, `@mulmoclaude/markdown-utils@3.0.5`, `@mulmoclaude/mulmoscript-plugin@8.0.1`, `@mulmoclaude/spotify-plugin@2.0.5`, `@mulmoclaude/x-plugin@1.0.6`.
+
+### Changed
+
+#### The presentDocument card's save tracking is unit-tested (#3815, #3816)
+
+`@mulmoclaude/markdown-plugin@8.0.2` moves the rules that tie the card's own saves and reads to the document they
+started on into a module of their own, with tests. No change in behaviour.
+
+## [2.20.1] - 2026-12-10
+
+**The presentDocument card shows the agent's edit again after a lost save event.**
+
+Ships `@mulmoclaude/accounting-plugin@6.1.1`, `@mulmoclaude/chart-plugin@6.0.3`, `@mulmoclaude/collection-plugin@7.3.1`, `@mulmoclaude/common@1.6.1`, `@mulmoclaude/core@7.9.1`, `@mulmoclaude/form-plugin@2.3.0`, `@mulmoclaude/google-plugin@6.0.3`, `@mulmoclaude/html-plugin@7.1.1`, `@mulmoclaude/markdown-plugin@8.0.1`, `@mulmoclaude/markdown-utils@3.0.5`, `@mulmoclaude/mulmoscript-plugin@8.0.1`, `@mulmoclaude/spotify-plugin@2.0.5`, `@mulmoclaude/x-plugin@1.0.6`.
+
+### Fixed
+
+#### The presentDocument card no longer misses the agent's edit after a lost save event (#3802, #3808)
+
+`@mulmoclaude/markdown-plugin@8.0.1` recognises its own saves by the text on disk instead of by counting file-change
+events. Before, a save whose event was lost (the socket has no replay) left the card treating the agent's next
+write as its own, so the old text stayed on screen and **Reload from disk** stayed disabled.
+
+## [2.20.0] - 2026-12-09
+
+**Edit a document in the presentDocument card with a real editor, and hand your edits to Claude with one button.**
+
+Ships `@mulmoclaude/accounting-plugin@6.1.1`, `@mulmoclaude/chart-plugin@6.0.3`, `@mulmoclaude/collection-plugin@7.3.1`, `@mulmoclaude/common@1.6.1`, `@mulmoclaude/core@7.9.1`, `@mulmoclaude/form-plugin@2.3.0`, `@mulmoclaude/google-plugin@6.0.3`, `@mulmoclaude/html-plugin@7.1.1`, `@mulmoclaude/markdown-plugin@8.0.0`, `@mulmoclaude/markdown-utils@3.0.5`, `@mulmoclaude/mulmoscript-plugin@8.0.1`, `@mulmoclaude/spotify-plugin@2.0.5`, `@mulmoclaude/x-plugin@1.0.6`.
+
+### Added
+
+#### Edit a presented document in place, and hand the edits to the agent (#3797, #3798)
+
+`@mulmoclaude/markdown-plugin@8.0.0` replaces the presentDocument card's plain text box with a CodeMirror editor
+that has undo/redo, search and replace, ⌘S and auto save, and sits beside or below the rendered view depending on
+the pane's shape. A new **Chat** button puts what the user changed since the agent last saw the document into the
+message box as a diff, or as the full text for a large rewrite. It is not sent, so the user can add a line first.
+A major because the plugin now requires six `@codemirror/*` packages from its host as peers. MulmoClaude provides
+them.
 
 ### Changed
 

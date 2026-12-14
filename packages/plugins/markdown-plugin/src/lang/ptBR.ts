@@ -33,6 +33,15 @@ const ptBR: Messages = {
   mathRenderFailed: "⚠ Falha ao renderizar a fórmula: {error}",
   bookmarkRailLabel: "Marcadores",
   bookmarkJump: "Ir para o marcador: {label}",
+  showDocument: "Ver documento",
+  showSource: "Ver código-fonte",
+  unsavedChanges: "Alterações não salvas",
+  chat: "Chat",
+  chatTitle: "Coloca na caixa de mensagem o que você mudou desde a última vez que o agente viu este documento",
+  chatLeadFile: "Editei {path}. Aqui está o que mudou desde a última vez que você viu:",
+  chatLeadInline: "Editei o documento que você apresentou. Aqui está o que mudou desde a última vez que você viu:",
+  chatLeadFileFullText: "Editei {path}. As mudanças são extensas demais para um diff, então aqui está o texto completo atual:",
+  chatLeadInlineFullText: "Editei o documento que você apresentou. As mudanças são extensas demais para um diff, então aqui está o texto completo atual:",
 };
 
 export default ptBR;

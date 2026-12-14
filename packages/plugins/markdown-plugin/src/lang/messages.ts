@@ -36,4 +36,13 @@ export interface Messages {
   mathRenderFailed: string;
   bookmarkRailLabel: string;
   bookmarkJump: string;
+  showDocument: string;
+  showSource: string;
+  unsavedChanges: string;
+  chat: string;
+  chatTitle: string;
+  chatLeadFile: string;
+  chatLeadInline: string;
+  chatLeadFileFullText: string;
+  chatLeadInlineFullText: string;
 }
